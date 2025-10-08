@@ -119,5 +119,5 @@ Provide **Swagger UI** for REST endpoints *or* include a **Postman collection** 
 
 ```
 
-Want me to tailor the README to your exact stack (Vite vs CRA, specific ports, or DB schema SQL)?
+
 ```
