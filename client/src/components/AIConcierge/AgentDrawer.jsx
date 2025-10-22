@@ -27,14 +27,39 @@ export default function AgentDrawer({ open, onClose }){
 
   async function submit(){
     setLoading(true);
-    const payload = {
-      booking: { location: form.location, startDate: form.startDate, endDate: form.endDate, partyType: form.partyType, guests: Number(form.guests) },
-      preferences: { budget: form.budget, interests: form.interests.split(",").map(s=>s.trim()), mobility: form.mobility, dietary: form.dietary.split(",").map(s=>s.trim()) },
-      ask: form.ask,
+    
+    // Mock AI response for now
+    const mockResponse = {
+      itinerary: [
+        {
+          date: form.startDate,
+          morning: [
+            { title: "Local Market Visit", tags: ["cultural", "food"], duration: "2h" }
+          ],
+          afternoon: [
+            { title: "City Walking Tour", tags: ["sightseeing", "outdoor"], duration: "3h" }
+          ],
+          evening: [
+            { title: "Local Restaurant", tags: ["dining", "cultural"], duration: "2h" }
+          ]
+        }
+      ],
+      restaurants: [
+        { name: "Local Bistro", dietary: form.dietary.split(","), priceTier: form.budget, address: "123 Main St" }
+      ],
+      packing: [
+        "comfortable walking shoes",
+        "weather-appropriate clothing", 
+        "camera",
+        "travel documents"
+      ]
     };
-    const { data } = await api.post("/agent/concierge", payload, { baseURL: import.meta.env.VITE_AGENT_API_URL });
-    setResp(data);
-    setLoading(false);
+    
+    // Simulate API delay
+    setTimeout(() => {
+      setResp(mockResponse);
+      setLoading(false);
+    }, 2000);
   }
 
   return (

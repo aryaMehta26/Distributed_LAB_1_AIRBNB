@@ -1,11 +1,25 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 export default function TravelerDashboard(){
-  const { data } = useQuery({ queryKey:["travelerBookings"], queryFn: async()=> (await api.get("/api/bookings?role=traveler")).data });
+  // Mock data for now
+  const data = {
+    items: [
+      { id: 101, status: "PENDING", propertyId: 1, owner: "Olivia" }
+    ]
+  };
+  
   return (
     <section className="grid gap-3">
       <h1 className="text-xl font-semibold">Traveler Dashboard</h1>
-      <pre className="bg-gray-50 p-3 rounded overflow-auto">{JSON.stringify(data, null, 2)}</pre>
+      <div className="bg-gray-50 p-3 rounded">
+        <h2 className="font-medium mb-2">Your Bookings</h2>
+        {data.items.map(booking => (
+          <div key={booking.id} className="border-b pb-2 mb-2">
+            <p>Booking #{booking.id} - Status: {booking.status}</p>
+            <p>Property ID: {booking.propertyId} - Owner: {booking.owner}</p>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

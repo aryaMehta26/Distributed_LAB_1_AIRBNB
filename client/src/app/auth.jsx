@@ -14,16 +14,21 @@ export function AuthProvider({ children }) {
   }, []);
 
   async function login(values) {
-    const { data } = await api.post("/api/auth/login", values);
-    setUser(data.user);
-    return data.user;
+    // Mock login for now
+    const mockUser = {
+      id: 1,
+      name: values.email.includes("owner") ? "Owner User" : "Traveler User",
+      email: values.email,
+      role: values.email.includes("owner") ? "OWNER" : "TRAVELER"
+    };
+    setUser(mockUser);
+    return mockUser;
   }
   async function signup(values) {
-    const { data } = await api.post("/api/auth/signup", values);
-    return data;
+    // Mock signup for now
+    return { message: "Account created successfully" };
   }
   async function logout() {
-    await api.post("/api/auth/logout");
     setUser(null);
   }
 

@@ -6,14 +6,17 @@ import { Link } from "react-router-dom";
 
 export default function PropertyList(){
   const [params, setParams] = useState({});
-  const { data } = useQuery({
-    queryKey: ["properties", params],
-    queryFn: async () => {
-      const usp = new URLSearchParams(params);
-      const { data } = await api.get(`/api/properties/search?${usp.toString()}`);
-      return data;
-    }
-  });
+  
+  // Mock data for now
+  const mockData = {
+    items: [
+      { id: 1, name: "Sunny Cottage", location: "San Jose, CA", price: 180, image: "https://picsum.photos/seed/a/800/400" },
+      { id: 2, name: "Downtown Loft", location: "San Francisco, CA", price: 240, image: "https://picsum.photos/seed/b/800/400" },
+      { id: 3, name: "Beach Bungalow", location: "Santa Cruz, CA", price: 210, image: "https://picsum.photos/seed/c/800/400" }
+    ]
+  };
+  
+  const data = mockData;
 
   return (
     <section className="grid gap-4">
