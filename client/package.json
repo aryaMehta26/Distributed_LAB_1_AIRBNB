@@ -21,7 +21,7 @@
     "date-fns": "^2.29.0",
     "sonner": "^0.4.0",
     "lucide-react": "^0.263.0",
-    "msw": "^1.0.0"
+    "msw": "^2.0.0"
   },
   "devDependencies": {
     "@types/react": "^18.0.27",
