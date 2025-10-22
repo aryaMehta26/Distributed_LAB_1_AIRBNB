@@ -1,0 +1,100 @@
+import { useState, useRef, useEffect } from "react";
+import { useAuth } from "../../app/auth";
+
+export default function ProfileMenu() {
+  const [isOpen, setIsOpen] = useState(false);
+  const menuRef = useRef(null);
+  const { user, logout } = useAuth();
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (menuRef.current && !menuRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const menuItems = [
+    { label: "Help Center", href: "#" },
+    { label: "Become a host", href: "#" },
+    { label: "Refer a host", href: "#" },
+    { label: "Find a co-host", href: "#" },
+    { label: "Gift cards", href: "#" },
+  ];
+
+  return (
+    <div className="relative" ref={menuRef}>
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="icon-btn flex items-center gap-2 p-1"
+        aria-label="Profile menu"
+        aria-expanded={isOpen}
+      >
+        <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
+          <span className="text-xs font-medium">
+            {user ? user.name?.charAt(0) : "?"}
+          </span>
+        </div>
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 top-full mt-2 w-64 bg-white rounded-2xl shadow-lg border py-2 z-50">
+          {user ? (
+            <>
+              <div className="px-4 py-2 border-b">
+                <p className="font-medium">{user.name}</p>
+                <p className="text-sm text-gray-600">{user.email}</p>
+              </div>
+              {menuItems.map((item) => (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm"
+                >
+                  {item.label}
+                </a>
+              ))}
+              <div className="border-t mt-2 pt-2">
+                <button
+                  onClick={logout}
+                  className="block w-full text-left px-4 py-2 hover:bg-gray-50 text-sm"
+                >
+                  Log out
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              {menuItems.map((item) => (
+                <a
+                  key={item.label}
+                  href={item.href}
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm"
+                >
+                  {item.label}
+                </a>
+              ))}
+              <div className="border-t mt-2 pt-2">
+                <a
+                  href="/login"
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm"
+                >
+                  Log in
+                </a>
+                <a
+                  href="/signup"
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm"
+                >
+                  Sign up
+                </a>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
