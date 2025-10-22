@@ -1,0 +1,12 @@
+{
+  "name": "Sunny Cottage",
+  "location": "San Jose, CA",
+  "type": "Entire home",
+  "amenities": ["WiFi", "Kitchen", "Washer", "Heating"],
+  "price": 180,
+  "bedrooms": 2,
+  "bathrooms": 1,
+  "image": "https://picsum.photos/seed/a/1200/600",
+  "defaultStart": "2025-11-02",
+  "defaultEnd": "2025-11-05"
+}

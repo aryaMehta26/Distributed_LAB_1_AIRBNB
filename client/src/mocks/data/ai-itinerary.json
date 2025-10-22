@@ -1,0 +1,14 @@
+{
+  "itinerary": [
+    {
+      "date": "2025-11-02",
+      "morning": [{ "title": "Children's Discovery Museum", "tags": ["child-friendly", "indoor"], "duration": "2h" }],
+      "afternoon": [{ "title": "Municipal Rose Garden", "tags": ["park"], "duration": "1.5h" }],
+      "evening": [{ "title": "Vegan dinner at Veggie Grill", "tags": ["restaurant", "vegan"], "duration": "1.5h" }]
+    }
+  ],
+  "restaurants": [
+    { "name": "Vegan Flame", "dietary": ["vegan"], "priceTier": "$$", "address": "123 Main St" }
+  ],
+  "packing": ["light jacket", "umbrella", "stroller"]
+}

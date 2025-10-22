@@ -1,0 +1,47 @@
+import { http, HttpResponse } from "msw";
+import list from "./data/properties-list.json";
+import detail from "./data/property-detail.json";
+import plan from "./data/ai-itinerary.json";
+
+export const handlers = [
+  // Auth
+  http.post("/api/auth/login", async ({ request }) => {
+    const body = await request.json();
+    const email = body.email || "";
+    const role = email.includes("owner") ? "OWNER" : "TRAVELER";
+    return HttpResponse.json({ user: { id: 1, role, name: role === "OWNER" ? "Olivia" : "Ava" } });
+  }),
+  http.post("/api/auth/signup", async () => HttpResponse.json({ ok: true })),
+  http.post("/api/auth/logout", async () => HttpResponse.json({ ok: true })),
+
+  // Properties
+  http.get("/api/properties/search", async ({ request }) => {
+    const url = new URL(request.url);
+    const location = (url.searchParams.get("location") || "").toLowerCase();
+    const filtered = !location ? list.items : { items: list.items.filter(p => p.location.toLowerCase().includes(location)) };
+    return HttpResponse.json(filtered);
+  }),
+  http.get("/api/properties/:id", async ({ params }) => {
+    return HttpResponse.json({ ...detail, id: Number(params.id) });
+  }),
+
+  // Bookings
+  http.post("/api/bookings", async () => HttpResponse.json({ id: 101, status: "PENDING" })),
+  http.get("/api/bookings", async ({ request }) => {
+    const url = new URL(request.url);
+    const role = url.searchParams.get("role");
+    if (role === "owner") return HttpResponse.json({ items: [{ id: 201, status: "PENDING", propertyId: 1, traveler: "Ava" }] });
+    return HttpResponse.json({ items: [{ id: 101, status: "PENDING", propertyId: 1, owner: "Olivia" }] });
+  }),
+  http.patch("/api/bookings/:id", async ({ params, request }) => {
+    const body = await request.json();
+    return HttpResponse.json({ id: Number(params.id), status: body.status || "ACCEPTED" });
+  }),
+
+  // Traveler profile
+  http.get("/api/traveler/profile", async () => HttpResponse.json({ name: "Ava", country: "US", state: "CA" })),
+  http.put("/api/traveler/profile", async () => HttpResponse.json({ ok: true })),
+
+  // AI Agent (FastAPI)
+  http.post("/agent/concierge", async () => HttpResponse.json(plan)),
+];
