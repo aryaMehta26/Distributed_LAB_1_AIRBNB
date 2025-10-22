@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api } from "../../lib/api";
+import { trapFocus, announceToScreenReader } from "../../lib/a11y";
 
 export default function AgentDrawer({ open, onClose }){
   const ref = useRef(null);
@@ -18,10 +19,24 @@ export default function AgentDrawer({ open, onClose }){
     ask: "we're vegan, no long hikes, two kids"
   });
 
-  useEffect(()=>{
-    function onKey(e){ if (e.key === "Escape") onClose?.();}
-    document.addEventListener("keydown", onKey); return ()=>document.removeEventListener("keydown", onKey);
-  },[onClose]);
+  useEffect(() => {
+    function onKey(e) { 
+      if (e.key === "Escape") onClose?.();
+    }
+    document.addEventListener("keydown", onKey); 
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (open && ref.current) {
+      // Trap focus when drawer opens
+      const cleanup = trapFocus(ref.current);
+      // Announce to screen readers
+      announceToScreenReader("AI Concierge drawer opened");
+      
+      return cleanup;
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -68,7 +83,15 @@ export default function AgentDrawer({ open, onClose }){
       <div ref={ref} className="relative z-10 w-full max-w-md h-full bg-white p-4 overflow-y-auto">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-semibold">AI Concierge</h2>
-          <button onClick={onClose} aria-label="Close" className="px-2 py-1 border rounded">✕</button>
+          <button 
+            onClick={onClose} 
+            aria-label="Close AI Concierge drawer" 
+            className="icon-btn"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
         </div>
 
         <div className="grid gap-2">
