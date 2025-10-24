@@ -3,61 +3,32 @@ import list from "./data/properties-list.json";
 import detail from "./data/property-detail.json";
 import plan from "./data/ai-itinerary.json";
 
-// Simple in-memory store for profile data
+// Simple in-memory store for profile data - start with empty profiles
 let travelerProfile = {
-  name: "Ava Johnson", 
-  email: "ava@example.com",
-  phone: "+1 (555) 123-4567",
-  about: "I love traveling and exploring new places. Looking forward to meeting new people and experiencing different cultures.",
-  city: "San Francisco",
-  country: "US", 
-  state: "CA",
-  languages: ["English", "Spanish"],
-  gender: "FEMALE",
-  avatar_url: "https://picsum.photos/seed/ava/200/200"
+  name: "", 
+  email: "traveler@example.com",
+  phone: "",
+  about: "",
+  city: "",
+  country: "", 
+  state: "",
+  languages: [],
+  gender: "",
+  avatar_url: ""
 };
 
 let ownerProfile = {
-  name: "Olivia Smith", 
+  name: "", 
   email: "owner@example.com",
-  phone: "+1 (555) 987-6543",
-  about: "I'm a passionate host who loves sharing beautiful spaces with travelers. I've been hosting for over 5 years and take pride in providing exceptional experiences.",
-  city: "Los Angeles",
-  country: "US", 
-  state: "CA",
-  languages: ["English", "French"],
-  gender: "FEMALE",
-  avatar_url: "https://picsum.photos/seed/olivia/200/200"
+  phone: "",
+  about: "",
+  city: "",
+  country: "", 
+  state: "",
+  languages: [],
+  gender: "",
+  avatar_url: ""
 };
-
-// Function to reset profiles to default state
-function resetProfiles() {
-  travelerProfile = {
-    name: "Ava Johnson", 
-    email: "ava@example.com",
-    phone: "+1 (555) 123-4567",
-    about: "I love traveling and exploring new places. Looking forward to meeting new people and experiencing different cultures.",
-    city: "San Francisco",
-    country: "US", 
-    state: "CA",
-    languages: ["English", "Spanish"],
-    gender: "FEMALE",
-    avatar_url: "https://picsum.photos/seed/ava/200/200"
-  };
-
-  ownerProfile = {
-    name: "Olivia Smith", 
-    email: "owner@example.com",
-    phone: "+1 (555) 987-6543",
-    about: "I'm a passionate host who loves sharing beautiful spaces with travelers. I've been hosting for over 5 years and take pride in providing exceptional experiences.",
-    city: "Los Angeles",
-    country: "US", 
-    state: "CA",
-    languages: ["English", "French"],
-    gender: "FEMALE",
-    avatar_url: "https://picsum.photos/seed/olivia/200/200"
-  };
-}
 
 export const handlers = [
   // Auth
@@ -65,9 +36,6 @@ export const handlers = [
     const body = await request.json();
     const email = body.email || "";
     const role = email.includes("owner") ? "OWNER" : "TRAVELER";
-    
-    // Reset profiles to default state for fresh login
-    resetProfiles();
     
     return HttpResponse.json({ user: { id: 1, role, name: role === "OWNER" ? "Olivia" : "Ava" } });
   }),
@@ -99,22 +67,32 @@ export const handlers = [
   }),
 
   // Traveler profile
-  http.get("/api/traveler/profile", async () => HttpResponse.json(travelerProfile)),
+  http.get("/api/traveler/profile", async () => {
+    console.log("GET traveler profile:", travelerProfile);
+    return HttpResponse.json(travelerProfile);
+  }),
   http.put("/api/traveler/profile", async ({ request }) => {
     const body = await request.json();
-    console.log("Traveler profile update:", body);
+    console.log("PUT traveler profile update:", body);
+    console.log("Before update:", travelerProfile);
     // Update the stored profile
     travelerProfile = { ...travelerProfile, ...body };
+    console.log("After update:", travelerProfile);
     return HttpResponse.json({ ok: true, data: travelerProfile });
   }),
 
   // Owner profile
-  http.get("/api/owner/profile", async () => HttpResponse.json(ownerProfile)),
+  http.get("/api/owner/profile", async () => {
+    console.log("GET owner profile:", ownerProfile);
+    return HttpResponse.json(ownerProfile);
+  }),
   http.put("/api/owner/profile", async ({ request }) => {
     const body = await request.json();
-    console.log("Owner profile update:", body);
+    console.log("PUT owner profile update:", body);
+    console.log("Before update:", ownerProfile);
     // Update the stored profile
     ownerProfile = { ...ownerProfile, ...body };
+    console.log("After update:", ownerProfile);
     return HttpResponse.json({ ok: true, data: ownerProfile });
   }),
 
