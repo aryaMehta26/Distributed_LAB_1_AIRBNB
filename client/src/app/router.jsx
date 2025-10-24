@@ -13,6 +13,7 @@ import TravelerTrips from "../pages/Traveler/Trips";
 import OwnerDashboard from "../pages/Owner/Dashboard";
 import OwnerProfile from "../pages/Owner/Profile";
 import OwnerProperties from "../pages/Owner/Properties";
+import AddProperty from "../pages/Owner/AddProperty";
 import OwnerEditProperty from "../pages/Owner/EditProperty";
 
 import PropertyList from "../pages/Properties/List";
@@ -62,6 +63,9 @@ export const router = createBrowserRouter([
           )},
           { path: "properties", element: (
             <RequireAuth role="OWNER"><OwnerProperties /></RequireAuth>
+          )},
+          { path: "properties/new", element: (
+            <RequireAuth role="OWNER"><AddProperty /></RequireAuth>
           )},
           { path: "properties/:id/edit", element: (
             <RequireAuth role="OWNER"><OwnerEditProperty /></RequireAuth>

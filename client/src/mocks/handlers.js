@@ -52,6 +52,30 @@ export const handlers = [
   http.get("/api/properties/:id", async ({ params }) => {
     return HttpResponse.json({ ...detail, id: Number(params.id) });
   }),
+  http.post("/api/properties", async ({ request }) => {
+    const body = await request.json();
+    const newProperty = {
+      id: Date.now(), // Simple ID generation
+      ...body,
+      createdAt: new Date().toISOString()
+    };
+    console.log("Created property:", newProperty);
+    return HttpResponse.json(newProperty);
+  }),
+  http.put("/api/properties/:id", async ({ params, request }) => {
+    const body = await request.json();
+    const updatedProperty = {
+      id: Number(params.id),
+      ...body,
+      updatedAt: new Date().toISOString()
+    };
+    console.log("Updated property:", updatedProperty);
+    return HttpResponse.json(updatedProperty);
+  }),
+  http.delete("/api/properties/:id", async ({ params }) => {
+    console.log("Deleted property:", params.id);
+    return HttpResponse.json({ success: true });
+  }),
 
   // Bookings
   http.post("/api/bookings", async () => HttpResponse.json({ id: 101, status: "PENDING" })),

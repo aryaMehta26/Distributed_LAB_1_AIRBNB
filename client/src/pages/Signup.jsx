@@ -1,17 +1,20 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "../app/auth";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { signupSchema } from "../lib/validators";
 import CountrySelect from "../components/Form/CountrySelect";
 import LanguageMultiSelect from "../components/Form/LanguageMultiSelect";
 
 export default function Signup(){
+  const [searchParams] = useSearchParams();
+  const roleFromUrl = searchParams.get("role");
+  
   const { register, handleSubmit, formState:{ errors, isSubmitting }, setValue, watch } = useForm({ 
     resolver: zodResolver(signupSchema),
     defaultValues: {
-      role: "TRAVELER"
+      role: roleFromUrl === "OWNER" ? "OWNER" : "TRAVELER"
     }
   });
   const { signup } = useAuth();
