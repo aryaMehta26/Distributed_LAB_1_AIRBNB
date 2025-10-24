@@ -53,7 +53,26 @@ export const handlers = [
   })),
   http.put("/api/traveler/profile", async ({ request }) => {
     const body = await request.json();
-    console.log("Profile update:", body);
+    console.log("Traveler profile update:", body);
+    return HttpResponse.json({ ok: true, data: body });
+  }),
+
+  // Owner profile
+  http.get("/api/owner/profile", async () => HttpResponse.json({ 
+    name: "Olivia Smith", 
+    email: "owner@example.com",
+    phone: "+1 (555) 987-6543",
+    about: "I'm a passionate host who loves sharing beautiful spaces with travelers. I've been hosting for over 5 years and take pride in providing exceptional experiences.",
+    city: "Los Angeles",
+    country: "US", 
+    state: "CA",
+    languages: ["English", "French"],
+    gender: "FEMALE",
+    avatar_url: "https://picsum.photos/seed/olivia/200/200"
+  })),
+  http.put("/api/owner/profile", async ({ request }) => {
+    const body = await request.json();
+    console.log("Owner profile update:", body);
     return HttpResponse.json({ ok: true, data: body });
   }),
 

@@ -11,6 +11,7 @@ import TravelerFavorites from "../pages/Traveler/Favorites";
 import TravelerTrips from "../pages/Traveler/Trips";
 
 import OwnerDashboard from "../pages/Owner/Dashboard";
+import OwnerProfile from "../pages/Owner/Profile";
 import OwnerProperties from "../pages/Owner/Properties";
 import OwnerEditProperty from "../pages/Owner/EditProperty";
 
@@ -53,6 +54,9 @@ export const router = createBrowserRouter([
         children: [
           { path: "dashboard", element: (
             <RequireAuth role="OWNER"><OwnerDashboard /></RequireAuth>
+          )},
+          { path: "profile", element: (
+            <RequireAuth role="OWNER"><OwnerProfile /></RequireAuth>
           )},
           { path: "properties", element: (
             <RequireAuth role="OWNER"><OwnerProperties /></RequireAuth>

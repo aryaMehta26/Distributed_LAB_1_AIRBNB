@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../app/auth";
 
 export default function ProfileMenu() {
@@ -25,6 +26,11 @@ export default function ProfileMenu() {
     { label: "Gift cards", href: "#" },
   ];
 
+  const getProfileLink = () => {
+    if (!user) return null;
+    return user.role === "OWNER" ? "/owner/profile" : "/traveler/profile";
+  };
+
   return (
     <div className="relative" ref={menuRef}>
       <button
@@ -48,6 +54,29 @@ export default function ProfileMenu() {
                 <p className="font-medium">{user.name}</p>
                 <p className="text-sm text-gray-600">{user.email}</p>
               </div>
+              
+              {/* Profile Link */}
+              {getProfileLink() && (
+                <Link
+                  to={getProfileLink()}
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm font-medium text-gray-900"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Profile
+                </Link>
+              )}
+              
+              {/* Dashboard Link */}
+              {user && (
+                <Link
+                  to={user.role === "OWNER" ? "/owner/dashboard" : "/traveler/dashboard"}
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm font-medium text-gray-900"
+                  onClick={() => setIsOpen(false)}
+                >
+                  Dashboard
+                </Link>
+              )}
+              
               {menuItems.map((item) => (
                 <a
                   key={item.label}
