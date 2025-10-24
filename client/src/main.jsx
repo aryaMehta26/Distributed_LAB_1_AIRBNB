@@ -8,15 +8,14 @@ import { router } from "./app/router";
 import { queryClient } from "./app/queryClient";
 import { AuthProvider } from "./app/auth";
 
-// Temporarily disable MSW to get the app working
-// async function enableMocks() {
-//   if (import.meta.env.DEV) {
-//     const { worker } = await import("./mocks/browser");
-//     await worker.start({ serviceWorker: { url: "/mockServiceWorker.js" } });
-//   }
-// }
+async function enableMocks() {
+  if (import.meta.env.DEV) {
+    const { worker } = await import("./mocks/browser");
+    await worker.start({ serviceWorker: { url: "/mockServiceWorker.js" } });
+  }
+}
 
-// enableMocks().then(() => {
+enableMocks().then(() => {
   ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
       <QueryClientProvider client={queryClient}>
@@ -27,4 +26,4 @@ import { AuthProvider } from "./app/auth";
       </QueryClientProvider>
     </React.StrictMode>
   );
-// });
+});
