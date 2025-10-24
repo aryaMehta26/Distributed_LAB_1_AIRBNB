@@ -1,6 +1,6 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { travelerProfileSchema } from "../../lib/validators";
 import CountrySelect from "../Form/CountrySelect";
 import LanguageMultiSelect from "../Form/LanguageMultiSelect";
@@ -39,6 +39,29 @@ const ProfileForm = ({ initial = {}, onSubmit }) => {
   
   // Watch languages field for custom handling
   const languages = watch("languages") || [];
+
+  // Reset form when initial data changes
+  useEffect(() => {
+    if (initial) {
+      reset({
+        name: initial.name || "",
+        email: initial.email || "",
+        phone: initial.phone || "",
+        about: initial.about || "",
+        city: initial.city || "",
+        country: initial.country || "",
+        state: initial.state || "",
+        languages: initial.languages || [],
+        gender: initial.gender || "",
+        avatar_url: initial.avatar_url || ""
+      });
+      setAvatarPreview(initial.avatar_url || "");
+      setSelectedFile(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  }, [initial, reset]);
 
   const handleLanguagesChange = (newLanguages) => {
     setValue("languages", newLanguages, { shouldValidate: true });
