@@ -9,7 +9,16 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Optional: fetch session user if backend adds /api/auth/me
+    // Load user from localStorage on app start
+    const savedUser = localStorage.getItem("user");
+    if (savedUser) {
+      try {
+        setUser(JSON.parse(savedUser));
+      } catch (error) {
+        console.error("Error parsing saved user:", error);
+        localStorage.removeItem("user");
+      }
+    }
     setReady(true);
   }, []);
 
@@ -22,6 +31,8 @@ export function AuthProvider({ children }) {
       role: values.email.includes("owner") ? "OWNER" : "TRAVELER"
     };
     setUser(mockUser);
+    // Save user to localStorage for persistence
+    localStorage.setItem("user", JSON.stringify(mockUser));
     return mockUser;
   }
   async function signup(values) {
@@ -30,6 +41,8 @@ export function AuthProvider({ children }) {
   }
   async function logout() {
     setUser(null);
+    // Remove user from localStorage
+    localStorage.removeItem("user");
   }
 
   return (
