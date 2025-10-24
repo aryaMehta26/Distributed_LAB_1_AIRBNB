@@ -117,11 +117,6 @@ export default function Home(){
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Test Validators Section - Remove this after testing */}
-      <div className="bg-yellow-50 border-b border-yellow-200 p-4">
-        <TestValidators />
-      </div>
-      
       {/* Hero Section */}
       <section className="bg-gradient-to-r from-red-500 to-pink-500 text-white py-16">
         <div className="container mx-auto px-4 text-center">
