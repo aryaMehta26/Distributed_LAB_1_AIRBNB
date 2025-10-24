@@ -98,4 +98,14 @@ export const handlers = [
 
   // AI Agent (FastAPI)
   http.post("/agent/concierge", async () => HttpResponse.json(plan)),
+
+  // File Upload
+  http.post("/api/uploads", async () => {
+    // Simulate upload delay
+    await new Promise(resolve => setTimeout(resolve, 300));
+    
+    // Return a fake URL with timestamp for uniqueness
+    const url = `https://picsum.photos/seed/${Date.now()}/1200/800`;
+    return HttpResponse.json({ url });
+  }),
 ];

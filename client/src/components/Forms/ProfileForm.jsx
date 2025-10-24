@@ -4,17 +4,7 @@ import { useState, useRef, useEffect } from "react";
 import { travelerProfileSchema } from "../../lib/validators";
 import CountrySelect from "../Form/CountrySelect";
 import LanguageMultiSelect from "../Form/LanguageMultiSelect";
-
-// Mock image upload function
-const uploadImage = async (file) => {
-  // Simulate upload delay
-  await new Promise(resolve => setTimeout(resolve, 1000));
-  
-  // Return a mock URL
-  return {
-    url: URL.createObjectURL(file)
-  };
-};
+import { uploadImage } from "../../lib/upload";
 
 const ProfileForm = ({ initial = {}, onSubmit, onCancel }) => {
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch, reset } = useForm({
