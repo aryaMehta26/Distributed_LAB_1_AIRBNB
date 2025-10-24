@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
-import ProfileForm from "../../components/Forms/ProfileForm";
+import ProfileDashboard from "../../components/Profile/ProfileDashboard";
 import { toast } from "sonner";
 
 export default function OwnerProfile(){
@@ -65,9 +65,9 @@ export default function OwnerProfile(){
   }
 
   return (
-    <ProfileForm 
-      initial={data} 
-      onSubmit={handleProfileSubmit}
+    <ProfileDashboard 
+      profile={data} 
+      onUpdate={handleProfileSubmit}
     />
   );
 }

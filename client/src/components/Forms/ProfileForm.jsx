@@ -16,7 +16,7 @@ const uploadImage = async (file) => {
   };
 };
 
-const ProfileForm = ({ initial = {}, onSubmit }) => {
+const ProfileForm = ({ initial = {}, onSubmit, onCancel }) => {
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch, reset } = useForm({
     resolver: zodResolver(travelerProfileSchema),
     defaultValues: {
@@ -353,13 +353,23 @@ const ProfileForm = ({ initial = {}, onSubmit }) => {
           >
             {isSubmitting ? "Saving..." : "Save Changes"}
           </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
-          >
-            Reset
-          </button>
+          {onCancel ? (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
+            >
+              Cancel
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleReset}
+              className="px-6 py-3 border border-gray-300 text-gray-700 font-medium rounded-lg hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </form>
     </div>

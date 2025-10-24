@@ -7,7 +7,6 @@ import "./index.css";
 import { router } from "./app/router";
 import { queryClient } from "./app/queryClient";
 import { AuthProvider } from "./app/auth";
-
 async function enableMocks() {
   if (import.meta.env.DEV) {
     const { worker } = await import("./mocks/browser");
