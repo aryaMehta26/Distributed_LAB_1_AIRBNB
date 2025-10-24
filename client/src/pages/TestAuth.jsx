@@ -4,7 +4,12 @@ export default function TestAuth() {
   const { user, login, logout, ready } = useAuth();
 
   const handleTestLogin = async () => {
-    await login({ email: "traveler@example.com", password: "password123" });
+    try {
+      const result = await login({ email: "traveler@example.com", password: "password123" });
+      console.log("Login result:", result);
+    } catch (error) {
+      console.error("Login error:", error);
+    }
   };
 
   const handleTestLogout = () => {
@@ -19,6 +24,8 @@ export default function TestAuth() {
         <p><strong>Ready:</strong> {ready ? "Yes" : "No"}</p>
         <p><strong>User:</strong> {user ? JSON.stringify(user, null, 2) : "Not logged in"}</p>
         <p><strong>localStorage user:</strong> {localStorage.getItem("user") || "None"}</p>
+        <p><strong>Environment:</strong> {import.meta.env.DEV ? "Development" : "Production"}</p>
+        <p><strong>API Base URL:</strong> {import.meta.env.DEV ? "Relative (MSW)" : import.meta.env.VITE_API_BASE_URL}</p>
       </div>
 
       <div className="space-x-4">
