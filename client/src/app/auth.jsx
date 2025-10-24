@@ -13,7 +13,8 @@ export function AuthProvider({ children }) {
     const savedUser = localStorage.getItem("user");
     if (savedUser) {
       try {
-        setUser(JSON.parse(savedUser));
+        const parsedUser = JSON.parse(savedUser);
+        setUser(parsedUser);
       } catch (error) {
         console.error("Error parsing saved user:", error);
         localStorage.removeItem("user");
@@ -54,7 +55,7 @@ export function AuthProvider({ children }) {
 
 export function RequireAuth({ role, children }) {
   const { user, ready } = useAuth();
-  if (!ready) return null;
+  if (!ready) return <div className="p-6">Loading...</div>;
   if (!user) return <div className="p-6">Please log in.</div>;
   if (role && user.role !== role) return <div className="p-6">Unauthorized.</div>;
   return children;

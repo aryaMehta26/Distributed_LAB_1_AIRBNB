@@ -17,6 +17,7 @@ import OwnerEditProperty from "../pages/Owner/EditProperty";
 
 import PropertyList from "../pages/Properties/List";
 import PropertyDetail from "../pages/Properties/Detail";
+import TestAuth from "../pages/TestAuth";
 import { RequireAuth } from "./auth";
 
 export const router = createBrowserRouter([
@@ -28,6 +29,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: "login", element: <Login /> },
       { path: "signup", element: <Signup /> },
+      { path: "test-auth", element: <TestAuth /> },
 
       { path: "properties", element: <PropertyList /> },
       { path: "properties/:id", element: <PropertyDetail /> },
