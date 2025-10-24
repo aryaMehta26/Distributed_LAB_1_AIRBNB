@@ -39,8 +39,23 @@ export const handlers = [
   }),
 
   // Traveler profile
-  http.get("/api/traveler/profile", async () => HttpResponse.json({ name: "Ava", country: "US", state: "CA" })),
-  http.put("/api/traveler/profile", async () => HttpResponse.json({ ok: true })),
+  http.get("/api/traveler/profile", async () => HttpResponse.json({ 
+    name: "Ava Johnson", 
+    email: "ava@example.com",
+    phone: "+1 (555) 123-4567",
+    about: "I love traveling and exploring new places. Looking forward to meeting new people and experiencing different cultures.",
+    city: "San Francisco",
+    country: "US", 
+    state: "CA",
+    languages: ["English", "Spanish"],
+    gender: "FEMALE",
+    avatar_url: "https://picsum.photos/seed/ava/200/200"
+  })),
+  http.put("/api/traveler/profile", async ({ request }) => {
+    const body = await request.json();
+    console.log("Profile update:", body);
+    return HttpResponse.json({ ok: true, data: body });
+  }),
 
   // AI Agent (FastAPI)
   http.post("/agent/concierge", async () => HttpResponse.json(plan)),
