@@ -1,0 +1,134 @@
+================================================================================
+                    🚀 START COMPLETE AIRBNB APP
+================================================================================
+
+FIXES APPLIED:
+✅ MSW disabled in frontend
+✅ API URL configured to localhost:8000
+✅ Environment file created
+
+================================================================================
+                         STEP 1: START BACKEND
+================================================================================
+
+Terminal 1:
+
+cd "/Users/aryaaa/Desktop/LAB 1 /server"
+source venv/bin/activate
+
+# Try to initialize database
+python init_db.py
+
+# If database connection fails, skip it and just start:
+uvicorn app.main:app --reload --port 8000
+
+Wait for: "Uvicorn running on http://0.0.0.0:8000"
+
+✅ Backend at: http://localhost:8000
+✅ API Docs: http://localhost:8000/docs
+
+Keep this terminal open!
+
+================================================================================
+                        STEP 2: START FRONTEND
+================================================================================
+
+Terminal 2 (NEW terminal):
+
+cd "/Users/aryaaa/Desktop/LAB 1 /client"
+npm run dev
+
+Wait for: "Local: http://localhost:3000"
+
+✅ Frontend at: http://localhost:3000
+
+Browser should open automatically!
+
+================================================================================
+                    IF MYSQL PASSWORD ISSUE
+================================================================================
+
+Option 1: Use empty password
+-----------------------------
+Edit: server/.env (create if doesn't exist)
+
+DATABASE_URL=mysql+pymysql://root:@localhost:3306/airbnb_db
+DB_PASSWORD=
+
+(No password after root:)
+
+
+Option 2: Set MySQL password
+-----------------------------
+mysql -u root
+# Inside MySQL:
+ALTER USER 'root'@'localhost' IDENTIFIED BY 'password';
+FLUSH PRIVILEGES;
+exit;
+
+Then in server/.env:
+DB_PASSWORD=password
+
+
+Option 3: Skip database for now
+---------------------------------
+Just start backend without init_db:
+
+cd server
+source venv/bin/activate
+uvicorn app.main:app --reload --port 8000
+
+(Backend will start, database operations will fail but API docs work)
+
+================================================================================
+                         EXPECTED RESULT
+================================================================================
+
+Terminal 1 (Backend):
+INFO:     Uvicorn running on http://0.0.0.0:8000
+INFO:     Started reloader process
+INFO:     Started server process
+INFO:     Application startup complete.
+
+Terminal 2 (Frontend):
+VITE v4.1.0  ready in 500 ms
+➜  Local:   http://localhost:3000/
+➜  Network: use --host to expose
+➜  press h to show help
+
+Browser:
+Airbnb Clone homepage loads ✅
+Can see UI components ✅
+
+================================================================================
+                        TROUBLESHOOTING
+================================================================================
+
+Frontend still blank?
+→ Open browser console (F12)
+→ Check for errors
+→ Refresh page (Cmd+R)
+
+Backend won't start?
+→ Kill port 8000: lsof -ti:8000 | xargs kill -9
+→ Try again
+
+CORS error?
+→ Already fixed in backend/app/main.py
+→ Should work automatically
+
+================================================================================
+                         QUICK COMMANDS
+================================================================================
+
+Start Backend:
+cd "/Users/aryaaa/Desktop/LAB 1 /server" && source venv/bin/activate && uvicorn app.main:app --reload --port 8000
+
+Start Frontend:
+cd "/Users/aryaaa/Desktop/LAB 1 /client" && npm run dev
+
+================================================================================
+
+TRY THESE COMMANDS NOW! 🚀
+
+================================================================================
