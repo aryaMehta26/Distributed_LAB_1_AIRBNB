@@ -30,6 +30,39 @@ let ownerProfile = {
   avatar_url: ""
 };
 
+let properties = [
+  // Add some initial properties for testing
+  {
+    id: 1,
+    name: "Sunny Cottage",
+    location: "San Jose, CA",
+    type: "ENTIRE_HOME",
+    description: "A charming cottage in the heart of San Jose with modern amenities and a beautiful garden. Perfect for families or couples looking for a peaceful retreat.",
+    amenities: ["wifi", "kitchen", "washer", "heating", "parking"],
+    price: 180,
+    bedrooms: 2,
+    bathrooms: 1,
+    maxGuests: 4,
+    photos: [
+      "https://picsum.photos/seed/a/1200/600",
+      "https://picsum.photos/seed/b/1200/600",
+      "https://picsum.photos/seed/c/1200/600",
+      "https://picsum.photos/seed/d/1200/600"
+    ],
+    availability: [
+      {
+        start: "2025-12-15T00:00:00Z",
+        end: "2025-12-20T00:00:00Z"
+      },
+      {
+        start: "2025-12-25T00:00:00Z",
+        end: "2025-12-30T00:00:00Z"
+      }
+    ],
+    createdAt: "2025-01-01T00:00:00Z"
+  }
+]; // In-memory store for properties
+
 export const handlers = [
   // Auth
   http.post("/api/auth/login", async ({ request }) => {
@@ -50,6 +83,11 @@ export const handlers = [
     return HttpResponse.json(filtered);
   }),
   http.get("/api/properties/:id", async ({ params }) => {
+    const property = properties.find(p => p.id === Number(params.id));
+    if (property) {
+      return HttpResponse.json(property);
+    }
+    // Fallback to static data for testing
     return HttpResponse.json({ ...detail, id: Number(params.id) });
   }),
   http.post("/api/properties", async ({ request }) => {

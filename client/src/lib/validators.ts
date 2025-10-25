@@ -176,10 +176,10 @@ export const bookingSchema = z.object({
     .positive("Property ID must be valid"),
   
   startDate: z.string()
-    .datetime("Please provide a valid start date"),
+    .min(1, "Please select a check-in date"),
   
   endDate: z.string()
-    .datetime("Please provide a valid end date"),
+    .min(1, "Please select a check-out date"),
   
   guests: z.number()
     .int("Number of guests must be a whole number")
