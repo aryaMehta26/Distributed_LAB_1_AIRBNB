@@ -5,6 +5,9 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { loginSchema } from "../lib/validators";
 import { useState, useEffect } from "react";
+import Field from "../components/Forms/Field";
+import FormAlert from "../components/Forms/FormAlert";
+import SubmitButton from "../components/Forms/SubmitButton";
 
 export default function Login(){
   const { register, handleSubmit, formState:{ errors, isSubmitting } } = useForm({ 
@@ -13,6 +16,7 @@ export default function Login(){
   const { login } = useAuth();
   const navigate = useNavigate();
   const [rememberMe, setRememberMe] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   // Load remembered email on component mount
   useEffect(() => {
@@ -28,6 +32,7 @@ export default function Login(){
   }, []);
 
   async function onSubmit(values){
+    setSubmitError("");
     try{
       const user = await login(values);
       
@@ -47,7 +52,9 @@ export default function Login(){
         navigate("/traveler/dashboard");
       }
     } catch(e) { 
-      toast.error("Login failed. Please check your credentials and try again."); 
+      const errorMessage = e.response?.data?.message || "Login failed. Please check your credentials and try again.";
+      setSubmitError(errorMessage);
+      toast.error(errorMessage); 
     }
   }
 
@@ -62,6 +69,9 @@ export default function Login(){
         </div>
         
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-6">
+          {/* Submission Error Alert */}
+          <FormAlert type="error">{submitError}</FormAlert>
+          
           <div className="space-y-4">
             {/* Email Field */}
             <div>
@@ -132,15 +142,12 @@ export default function Login(){
           </div>
 
           {/* Submit Button */}
-          <div>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSubmitting ? "Signing in..." : "Sign in"}
-            </button>
-          </div>
+          <SubmitButton
+            isLoading={isSubmitting}
+            disabled={isSubmitting}
+          >
+            Sign in
+          </SubmitButton>
 
           {/* Signup Link */}
           <div className="text-center">

@@ -35,6 +35,11 @@ export default function AppLayout() {
 
   return (
     <div className="min-h-screen flex flex-col">
+      {/* Skip Link for Accessibility */}
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      
       <header className={`bg-white sticky top-0 z-20 transition-all duration-200 ${
         hasScrolled ? "shadow-md py-2" : "border-b py-3"
       }`}>
@@ -85,7 +90,7 @@ export default function AppLayout() {
         </div>
       </header>
 
-      <main className="flex-1">
+      <main id="main-content" className="flex-1">
         <Outlet />
       </main>
 

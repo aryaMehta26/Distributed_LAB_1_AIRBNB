@@ -7,11 +7,15 @@ import { api } from "../../lib/api";
 import { toast } from "sonner";
 import { Calendar, Users, DollarSign } from "lucide-react";
 import { useAuth } from "../../app/auth";
+import Field from "./Field";
+import FormAlert from "./FormAlert";
+import SubmitButton from "./SubmitButton";
 
 const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [nights, setNights] = useState(0);
   const [totalPrice, setTotalPrice] = useState(0);
+  const [submitError, setSubmitError] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -73,6 +77,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     }
 
     setIsSubmitting(true);
+    setSubmitError("");
+    
     try {
       const response = await api.post("/api/bookings", {
         propertyId: Number(propertyId),
@@ -88,7 +94,9 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
       }
     } catch (error) {
       console.error("Booking failed:", error);
-      toast.error("Failed to create booking. Please try again.");
+      const errorMessage = error.response?.data?.message || "Failed to create booking. Please try again.";
+      setSubmitError(errorMessage);
+      toast.error(errorMessage);
     } finally {
       setIsSubmitting(false);
     }
@@ -119,82 +127,64 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
       </div>
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        {/* Submission Error Alert */}
+        <FormAlert type="error">{submitError}</FormAlert>
+
         {/* Date Range */}
         <div className="grid grid-cols-2 gap-4">
-          <div>
-            <label htmlFor="startDate" className="block text-sm font-medium text-gray-700 mb-1">
-              Check-in
-            </label>
-            <div className="relative">
-              <input
-                id="startDate"
-                type="date"
-                {...register("startDate")}
-                className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-                  errors.startDate ? "border-red-500" : "border-gray-300"
-                }`}
-                aria-invalid={errors.startDate ? "true" : "false"}
-                min={new Date().toISOString().split('T')[0]}
-              />
-              <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400" />
-            </div>
-            {errors.startDate && (
-              <p className="mt-1 text-sm text-red-600" role="alert">
-                {errors.startDate.message}
-              </p>
-            )}
-          </div>
+          <Field
+            label="Check-in"
+            type="date"
+            error={errors.startDate?.message}
+            required
+          >
+            <input
+              {...register("startDate")}
+              type="date"
+              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+                errors.startDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+              }`}
+              min={new Date().toISOString().split('T')[0]}
+            />
+            <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
+          </Field>
 
-          <div>
-            <label htmlFor="endDate" className="block text-sm font-medium text-gray-700 mb-1">
-              Check-out
-            </label>
-            <div className="relative">
-              <input
-                id="endDate"
-                type="date"
-                {...register("endDate")}
-                className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-                  errors.endDate ? "border-red-500" : "border-gray-300"
-                }`}
-                aria-invalid={errors.endDate ? "true" : "false"}
-                min={watchedStartDate || new Date().toISOString().split('T')[0]}
-              />
-              <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400" />
-            </div>
-            {errors.endDate && (
-              <p className="mt-1 text-sm text-red-600" role="alert">
-                {errors.endDate.message}
-              </p>
-            )}
-          </div>
+          <Field
+            label="Check-out"
+            type="date"
+            error={errors.endDate?.message}
+            required
+          >
+            <input
+              {...register("endDate")}
+              type="date"
+              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+                errors.endDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+              }`}
+              min={watchedStartDate || new Date().toISOString().split('T')[0]}
+            />
+            <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
+          </Field>
         </div>
 
         {/* Guests */}
-        <div>
-          <label htmlFor="guests" className="block text-sm font-medium text-gray-700 mb-1">
-            Guests
-          </label>
-          <div className="relative">
-            <input
-              id="guests"
-              type="number"
-              min="1"
-              max="50"
-              {...register("guests", { valueAsNumber: true })}
-              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-                errors.guests ? "border-red-500" : "border-gray-300"
-              }`}
-              aria-invalid={errors.guests ? "true" : "false"}
-            />
-            <Users className="absolute right-3 top-2.5 w-4 h-4 text-gray-400" />
-          </div>
-          {errors.guests && (
-            <p className="mt-1 text-sm text-red-600" role="alert">
-              {errors.guests.message}
-            </p>
-          )}
-        </div>
+        <Field
+          label="Guests"
+          type="number"
+          error={errors.guests?.message}
+          required
+        >
+          <input
+            {...register("guests", { valueAsNumber: true })}
+            type="number"
+            min="1"
+            max="50"
+            className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
+              errors.guests ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+            }`}
+          />
+          <Users className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
+        </Field>
 
         {/* Price Breakdown */}
         {nights > 0 && (
@@ -219,13 +209,12 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         )}
 
         {/* Submit Button */}
-        <button
-          type="submit"
-          disabled={!isFormValid() || isSubmitting}
-          className="w-full py-3 px-4 bg-red-600 hover:bg-red-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors"
+        <SubmitButton
+          isLoading={isSubmitting}
+          disabled={!isFormValid()}
         >
-          {isSubmitting ? "Creating booking..." : (!user ? "Log in to Reserve" : "Reserve")}
-        </button>
+          {!user ? "Log in to Reserve" : "Reserve"}
+        </SubmitButton>
 
         {!isFormValid() && (watchedStartDate || watchedEndDate) && (
           <p className="text-sm text-gray-500 text-center">

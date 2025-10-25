@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "../app/auth";
@@ -6,10 +7,14 @@ import { toast } from "sonner";
 import { signupSchema } from "../lib/validators";
 import CountrySelect from "../components/Form/CountrySelect";
 import LanguageMultiSelect from "../components/Form/LanguageMultiSelect";
+import Field from "../components/Forms/Field";
+import FormAlert from "../components/Forms/FormAlert";
+import SubmitButton from "../components/Forms/SubmitButton";
 
 export default function Signup(){
   const [searchParams] = useSearchParams();
   const roleFromUrl = searchParams.get("role");
+  const [submitError, setSubmitError] = useState("");
   
   const { register, handleSubmit, formState:{ errors, isSubmitting }, setValue, watch } = useForm({ 
     resolver: zodResolver(signupSchema),
@@ -24,13 +29,16 @@ export default function Signup(){
   const languages = watch("languages") || [];
 
   async function onSubmit(values){
+    setSubmitError("");
     try{ 
       await signup(values); 
       toast.success("Account created successfully! Please log in.");
       navigate("/login");
     }
     catch(e){ 
-      toast.error("Signup failed. Please try again."); 
+      const errorMessage = e.response?.data?.message || "Signup failed. Please try again.";
+      setSubmitError(errorMessage);
+      toast.error(errorMessage); 
     }
   }
 
@@ -49,6 +57,9 @@ export default function Signup(){
         </div>
         
         <form onSubmit={handleSubmit(onSubmit)} className="mt-8 space-y-6">
+          {/* Submission Error Alert */}
+          <FormAlert type="error">{submitError}</FormAlert>
+          
           <div className="space-y-4">
             {/* Name Field */}
             <div>
@@ -297,15 +308,12 @@ export default function Signup(){
           </div>
 
           {/* Submit Button */}
-          <div>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-red-600 hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {isSubmitting ? "Creating Account..." : "Create Account"}
-            </button>
-          </div>
+          <SubmitButton
+            isLoading={isSubmitting}
+            disabled={isSubmitting}
+          >
+            Create Account
+          </SubmitButton>
 
           {/* Login Link */}
           <div className="text-center">
