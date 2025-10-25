@@ -1,0 +1,153 @@
+import { useParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../../lib/api";
+import BookingForm from "../../components/Forms/BookingForm";
+
+export default function PropertyDetail(){
+  const { id } = useParams();
+  
+  const { data, isLoading, error } = useQuery({ 
+    queryKey: ["property", id], 
+    queryFn: async () => (await api.get(`/api/properties/${id}`)).data 
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-white">
+        <div className="animate-pulse">
+          <div className="h-96 bg-gray-200"></div>
+          <div className="container mx-auto px-4 py-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              <div className="lg:col-span-2 space-y-6">
+                <div className="h-8 bg-gray-200 rounded w-2/3"></div>
+                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
+                <div className="h-32 bg-gray-200 rounded"></div>
+                <div className="h-24 bg-gray-200 rounded"></div>
+              </div>
+              <div className="lg:col-span-1">
+                <div className="h-96 bg-gray-200 rounded"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold text-gray-900 mb-4">Property Not Found</h1>
+          <p className="text-gray-600">The property you're looking for doesn't exist.</p>
+        </div>
+      </div>
+    );
+  }
+  
+  return (
+    <div className="min-h-screen bg-white">
+      {/* Image Gallery */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-96 overflow-hidden">
+        <div className="md:col-span-1">
+          <img 
+            src={data.photos?.[0] || "https://picsum.photos/seed/a/1200/600"} 
+            alt={data.name} 
+            className="w-full h-full object-cover" 
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {(data.photos?.slice(1, 3) || [
+            "https://picsum.photos/seed/b/1200/600",
+            "https://picsum.photos/seed/c/1200/600"
+          ]).map((image, index) => (
+            <img 
+              key={index}
+              src={image} 
+              alt={`${data.name} ${index + 2}`} 
+              className="w-full h-full object-cover" 
+            />
+          ))}
+        </div>
+      </div>
+
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Content */}
+          <div className="lg:col-span-2">
+            {/* Header */}
+            <div className="mb-6">
+              <h1 className="text-3xl font-semibold text-gray-900 mb-2">{data.name}</h1>
+              <div className="flex items-center gap-4 text-gray-600 mb-4">
+                <div className="flex items-center gap-1">
+                  <svg className="w-4 h-4 text-gray-900" fill="currentColor" viewBox="0 0 20 20">
+                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                  </svg>
+                  <span className="font-medium">4.8</span>
+                  <span>(127 reviews)</span>
+                </div>
+                <span>•</span>
+                <span>{data.location}</span>
+                <span>•</span>
+                <span>{data.bedrooms} bedroom{data.bedrooms !== 1 ? 's' : ''}</span>
+                <span>•</span>
+                <span>{data.bathrooms} bathroom{data.bathrooms !== 1 ? 's' : ''}</span>
+              </div>
+            </div>
+
+            {/* Host Info */}
+            <div className="border-t border-b py-6 mb-6">
+              <div className="flex items-center gap-4">
+                <img 
+                  src="https://picsum.photos/seed/host/100/100" 
+                  alt="Host"
+                  className="w-12 h-12 rounded-full object-cover"
+                />
+                <div>
+                  <h3 className="font-semibold">Hosted by Sarah Johnson</h3>
+                  <p className="text-sm text-gray-600">Joined in 2020</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Description */}
+            <div className="mb-6">
+              <p className="text-gray-700 leading-relaxed">{data.description}</p>
+            </div>
+
+            {/* Amenities */}
+            <div className="mb-6">
+              <h3 className="text-xl font-semibold mb-4">What this place offers</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {(data.amenities || ["WiFi", "Kitchen", "Washer", "Heating", "Parking", "Garden"]).map((amenity, index) => (
+                  <div key={index} className="flex items-center gap-3">
+                    <div className="w-6 h-6 bg-gray-100 rounded flex items-center justify-center">
+                      <svg className="w-4 h-4 text-gray-600" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </svg>
+                    </div>
+                    <span className="text-gray-700">{amenity}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Booking Panel */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-24">
+              <BookingForm 
+                propertyId={id}
+                price={data.price}
+                availability={data.availability || []}
+                onBookingSuccess={(booking) => {
+                  console.log("Booking created:", booking);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

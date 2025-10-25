@@ -1,0 +1,7 @@
+{
+  "items": [
+    { "id": 1, "name": "Sunny Cottage", "location": "San Jose, CA", "price": 180, "image": "https://picsum.photos/seed/a/800/400" },
+    { "id": 2, "name": "Downtown Loft", "location": "San Francisco, CA", "price": 240, "image": "https://picsum.photos/seed/b/800/400" },
+    { "id": 3, "name": "Beach Bungalow", "location": "Santa Cruz, CA", "price": 210, "image": "https://picsum.photos/seed/c/800/400" }
+  ]
+}
