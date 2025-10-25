@@ -1,0 +1,93 @@
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
+from pathlib import Path
+import os
+
+# Import configuration
+from app.config import settings
+
+# Import database
+from app.database import engine, Base
+
+# Import all models to ensure they're registered with SQLAlchemy
+from app.models import User, Property, Booking, Favorite
+
+# Import routers
+from app.api import auth, properties, bookings, users, favorites, uploads
+from app.agent import concierge
+
+# Create all database tables
+Base.metadata.create_all(bind=engine)
+
+# Create FastAPI app
+app = FastAPI(
+    title="Airbnb Clone API",
+    description="Backend API for Airbnb Clone with AI Concierge",
+    version="1.0.0"
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Create uploads directory if it doesn't exist
+upload_dir = Path(settings.UPLOAD_DIR)
+upload_dir.mkdir(exist_ok=True)
+
+# Mount static files for uploads
+if os.path.exists(settings.UPLOAD_DIR):
+    app.mount("/uploads", StaticFiles(directory=settings.UPLOAD_DIR), name="uploads")
+
+# Include routers
+app.include_router(auth.router)
+app.include_router(properties.router)
+app.include_router(bookings.router)
+app.include_router(users.router)
+app.include_router(favorites.router)
+app.include_router(uploads.router)
+app.include_router(concierge.router)
+
+# Root endpoint
+@app.get("/")
+async def root():
+    return {
+        "message": "Airbnb Clone API",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "redoc": "/redoc"
+    }
+
+# Health check endpoint
+@app.get("/health")
+async def health_check():
+    return {
+        "status": "healthy",
+        "database": "connected"
+    }
+
+# Global exception handler
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Internal server error",
+            "message": str(exc) if settings.HOST == "localhost" else "An error occurred"
+        }
+    )
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(
+        "app.main:app",
+        host=settings.HOST,
+        port=settings.PORT,
+        reload=True
+    )
