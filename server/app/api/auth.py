@@ -41,7 +41,7 @@ async def signup(user_data: UserCreate, db: Session = Depends(get_db)):
     
     # Create access token
     access_token = create_access_token(
-        data={"sub": new_user.id, "email": new_user.email, "role": new_user.role}
+        data={"sub": str(new_user.id), "email": new_user.email, "role": new_user.role}
     )
     
     return {
@@ -70,7 +70,7 @@ async def login(user_credentials: UserLogin, response: Response, db: Session = D
     
     # Create access token
     access_token = create_access_token(
-        data={"sub": user.id, "email": user.email, "role": user.role}
+        data={"sub": str(user.id), "email": user.email, "role": user.role}
     )
     
     # Set cookie for session management (optional, frontend can use localStorage too)
