@@ -18,6 +18,8 @@ import OwnerEditProperty from "../pages/Owner/EditProperty";
 
 import PropertyList from "../pages/Properties/List";
 import PropertyDetail from "../pages/Properties/Detail";
+import Experiences from "../pages/Experiences/Experiences";
+import Services from "../pages/Services/Services";
 import TestAuth from "../pages/TestAuth";
 import { RequireAuth } from "./auth";
 
@@ -34,6 +36,8 @@ export const router = createBrowserRouter([
 
       { path: "properties", element: <PropertyList /> },
       { path: "properties/:id", element: <PropertyDetail /> },
+      { path: "experiences", element: <Experiences /> },
+      { path: "services", element: <Services /> },
 
       {
         path: "traveler",
