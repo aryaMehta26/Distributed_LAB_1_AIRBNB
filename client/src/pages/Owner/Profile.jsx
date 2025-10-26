@@ -131,7 +131,7 @@ export default function OwnerProfile() {
                 <div className="flex flex-col items-center">
                   <div className="relative mb-4">
                     <img
-                      src={previewUrl || profile?.avatar_url || "https://img.freepik.com/premium-photo/ai-generated-images-build-user-profile-page_1290175-28.jpg"}
+                      src={previewUrl || profile?.avatar_url || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTLe26A6Xzwon34hjO0OqyJDH13rQdkKQAwdg&s"}
                       alt="Profile"
                       className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-lg"
                     />
