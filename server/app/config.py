@@ -7,8 +7,8 @@ env_path = Path(__file__).parent.parent / '.env'
 load_dotenv(env_path)
 
 class Settings:
-    # Database
-    DATABASE_URL = os.getenv("DATABASE_URL", "mysql+pymysql://root:password@localhost:3306/airbnb_db")
+    # Database - Using SQLite for quick setup (switch to MySQL in production)
+    DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./airbnb.db")
     DB_HOST = os.getenv("DB_HOST", "localhost")
     DB_PORT = int(os.getenv("DB_PORT", 3306))
     DB_USER = os.getenv("DB_USER", "root")

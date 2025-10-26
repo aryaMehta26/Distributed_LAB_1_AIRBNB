@@ -18,14 +18,15 @@ from app.models import User, Property, Booking, Favorite
 from app.api import auth, properties, bookings, users, favorites, uploads
 from app.agent import concierge
 
-# Create all database tables - DISABLED FOR NOW (fix MySQL password first)
-# Base.metadata.create_all(bind=engine)
+# Create all database tables
+Base.metadata.create_all(bind=engine)
 
 # Create FastAPI app
 app = FastAPI(
     title="Airbnb Clone API",
     description="Backend API for Airbnb Clone with AI Concierge",
-    version="1.0.0"
+    version="1.0.0",
+    redirect_slashes=True
 )
 
 # Configure CORS
