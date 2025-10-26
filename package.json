@@ -5,9 +5,9 @@
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\" \"npm run dev:agent\"",
     "dev:client": "cd client && npm run dev",
-    "dev:server": "cd server && npm run dev",
-    "dev:agent": "cd agent && python -m uvicorn src.main:app --reload --port 8000",
-    "install:all": "npm install && cd client && npm install && cd ../server && npm install && cd ../agent && pip install -r requirements.txt"
+    "dev:server": "cd server && python -m uvicorn app.main:app --reload --port 8000",
+    "dev:agent": "cd agent && python -m uvicorn src.main:app --reload --port 8001",
+    "install:all": "npm install && cd client && npm install && cd ../server && pip install -r requirements.txt && cd ../agent && pip install -r requirements.txt"
   },
   "devDependencies": {
     "concurrently": "^7.6.0"
