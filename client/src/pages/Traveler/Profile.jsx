@@ -128,7 +128,7 @@ export default function TravelerProfile() {
                 <div className="flex flex-col items-center">
                   <div className="relative mb-4">
                     <img
-                      src={previewUrl || profile?.avatar_url || "https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&h=150&fit=crop&crop=face"}
+                      src={previewUrl || profile?.avatar_url || "https://img.freepik.com/premium-photo/ai-generated-images-build-user-profile-page_1290175-28.jpg"}
                       alt="Profile"
                       className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-lg"
                     />
