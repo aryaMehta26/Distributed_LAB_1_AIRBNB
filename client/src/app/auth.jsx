@@ -9,41 +9,70 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Load user from localStorage on app start
+    // Load user and token from localStorage on app start
     const savedUser = localStorage.getItem("user");
-    if (savedUser) {
+    const savedToken = localStorage.getItem("token");
+    
+    if (savedUser && savedToken) {
       try {
         const parsedUser = JSON.parse(savedUser);
         setUser(parsedUser);
+        // Set token in axios headers
+        api.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
       } catch (error) {
         console.error("Error parsing saved user:", error);
         localStorage.removeItem("user");
+        localStorage.removeItem("token");
       }
     }
     setReady(true);
   }, []);
 
   async function login(values) {
-    // Mock login for now
-    const mockUser = {
-      id: 1,
-      name: values.email.includes("owner") ? "Owner User" : "Traveler User",
-      email: values.email,
-      role: values.email.includes("owner") ? "OWNER" : "TRAVELER"
-    };
-    setUser(mockUser);
-    // Save user to localStorage for persistence
-    localStorage.setItem("user", JSON.stringify(mockUser));
-    return mockUser;
+    try {
+      const response = await api.post("/api/auth/login", {
+        email: values.email,
+        password: values.password
+      });
+      
+      const { access_token, user: userData } = response.data;
+      
+      // Store token and user
+      localStorage.setItem("token", access_token);
+      localStorage.setItem("user", JSON.stringify(userData));
+      
+      // Set token in axios headers for future requests
+      api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
+      
+      setUser(userData);
+      return userData;
+    } catch (error) {
+      console.error("Login failed:", error);
+      throw error;
+    }
   }
+  
   async function signup(values) {
-    // Mock signup for now
-    return { message: "Account created successfully" };
+    try {
+      const response = await api.post("/api/auth/signup", values);
+      return response.data;
+    } catch (error) {
+      console.error("Signup failed:", error);
+      throw error;
+    }
   }
+  
   async function logout() {
+    try {
+      await api.post("/api/auth/logout");
+    } catch (error) {
+      console.error("Logout failed:", error);
+    }
+    
     setUser(null);
-    // Remove user from localStorage
     localStorage.removeItem("user");
+    localStorage.removeItem("token");
+    delete api.defaults.headers.common['Authorization'];
   }
 
   return (
