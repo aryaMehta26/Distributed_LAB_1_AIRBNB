@@ -1,0 +1,142 @@
+================================================================================
+                    🐛 DEBUG: Booking Not Working
+================================================================================
+
+ISSUE: Clicking Reserve doesn't create booking
+
+BACKEND LOGS SHOW:
+- Line 896: POST /api/auth/login - 200 OK ✅ (Login worked)
+- Line 902: POST /api/bookings/ - 403 Forbidden ❌ (Booking blocked!)
+- Line 903: GET /api/bookings/ - 403 Forbidden ❌ (Can't view bookings)
+
+403 Forbidden = User authenticated but doesn't have permission
+
+================================================================================
+                        POSSIBLE CAUSES
+================================================================================
+
+1. ❌ Logged in as OWNER (owners can't create bookings)
+2. ❌ JWT token not in Authorization header
+3. ❌ Role check failing
+
+================================================================================
+                        SOLUTION: CHECK USER ROLE
+================================================================================
+
+STEP 1: Open Browser Console (F12)
+-----------------------------------
+In Console tab, type:
+
+localStorage.getItem("user")
+
+You should see something like:
+{"id":1,"email":"john.traveler@example.com","role":"TRAVELER"}
+
+If role is "OWNER" - that's the problem!
+
+STEP 2: Check Token Exists
+---------------------------
+In Console, type:
+
+localStorage.getItem("token")
+
+Should show a long JWT token string.
+If null or empty - token isn't being saved!
+
+STEP 3: Logout and Login Again
+-------------------------------
+1. Click Logout (top right)
+2. Go to http://localhost:3000/login
+3. Login with:
+   Email: john.traveler@example.com
+   Password: password123
+
+4. Check backend terminal for:
+   INFO: POST /api/auth/login - 200 OK
+
+5. Check Console again:
+   localStorage.getItem("user")
+   localStorage.getItem("token")
+
+STEP 4: Try Booking Again
+--------------------------
+1. Go to property
+2. Select dates
+3. Click Reserve
+4. Check backend terminal
+
+Should see:
+INFO: POST /api/bookings/ - 200 OK ✅
+
+================================================================================
+                    ALTERNATIVE: Test in API Docs
+================================================================================
+
+1. Go to: http://localhost:8000/docs
+
+2. Find POST /api/auth/login
+   - Click "Try it out"
+   - Enter:
+     {
+       "email": "john.traveler@example.com",
+       "password": "password123"
+     }
+   - Click Execute
+   - Copy the access_token from response
+
+3. Click "Authorize" button (top right)
+   - Enter: Bearer <paste_token_here>
+   - Click Authorize
+
+4. Now try POST /api/bookings
+   - Click "Try it out"
+   - Enter:
+     {
+       "propertyId": 1,
+       "startDate": "2025-11-01",
+       "endDate": "2025-11-05",
+       "guests": 2
+     }
+   - Click Execute
+
+Should work! This confirms backend is fine.
+
+================================================================================
+                        QUICK FIX COMMANDS
+================================================================================
+
+In Browser Console:
+
+// Clear everything and start fresh
+localStorage.clear()
+
+// Reload page
+location.reload()
+
+// Login again
+// Then try booking
+
+================================================================================
+                    CHECK BACKEND IS USING TRAVELER
+================================================================================
+
+In backend terminal when you click Reserve, if you see:
+
+"Only travelers can create bookings" - You're logged in as OWNER
+
+If you see:
+"Not authenticated" - Token isn't being sent
+
+If you see:
+200 OK - It worked! Check database!
+
+================================================================================
+
+TRY THESE:
+1. Open browser console (F12)
+2. Check localStorage.getItem("user") - should show TRAVELER role
+3. Check localStorage.getItem("token") - should have JWT
+4. Clear localStorage and login again
+5. Try booking
+
+================================================================================
