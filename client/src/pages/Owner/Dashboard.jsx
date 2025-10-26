@@ -4,62 +4,24 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 export default function OwnerDashboard(){
-  const [bookings, setBookings] = useState([
-    {
-      id: 201,
-      status: "PENDING",
-      propertyId: 1,
-      propertyName: "Sunny Cottage",
-      traveler: {
-        name: "Ava Johnson",
-        avatar: "https://picsum.photos/seed/traveler1/100/100"
-      },
-      startDate: "2025-11-15",
-      endDate: "2025-11-18",
-      guests: 2,
-      totalPrice: 540,
-      createdAt: "2025-10-20"
-    },
-    {
-      id: 202,
-      status: "ACCEPTED",
-      propertyId: 2,
-      propertyName: "Downtown Loft",
-      traveler: {
-        name: "Michael Chen",
-        avatar: "https://picsum.photos/seed/traveler2/100/100"
-      },
-      startDate: "2025-11-10",
-      endDate: "2025-11-12",
-      guests: 1,
-      totalPrice: 480,
-      createdAt: "2025-10-18"
-    },
-    {
-      id: 203,
-      status: "PENDING",
-      propertyId: 1,
-      propertyName: "Sunny Cottage",
-      traveler: {
-        name: "Sarah Williams",
-        avatar: "https://picsum.photos/seed/traveler3/100/100"
-      },
-      startDate: "2025-11-25",
-      endDate: "2025-11-28",
-      guests: 4,
-      totalPrice: 540,
-      createdAt: "2025-10-22"
+  // Fetch real bookings from API
+  const { data: bookings = [], isLoading, error, refetch } = useQuery({
+    queryKey: ['owner-bookings'],
+    queryFn: async () => {
+      const response = await api.get('/api/bookings?role=owner');
+      return response.data;
     }
-  ]);
+  });
 
-  const handleBookingAction = (bookingId, action) => {
-    setBookings(prev => prev.map(booking => 
-      booking.id === bookingId 
-        ? { ...booking, status: action }
-        : booking
-    ));
-    
-    toast.success(`Booking ${action.toLowerCase()} successfully`);
+  const handleBookingAction = async (bookingId, action) => {
+    try {
+      await api.patch(`/api/bookings/${bookingId}`, { status: action });
+      toast.success(`Booking ${action.toLowerCase()} successfully`);
+      refetch(); // Refresh the bookings list
+    } catch (error) {
+      console.error('Failed to update booking:', error);
+      toast.error('Failed to update booking');
+    }
   };
 
   const getStatusColor = (status) => {
@@ -70,6 +32,9 @@ export default function OwnerDashboard(){
       default: return "bg-gray-100 text-gray-800";
     }
   };
+
+  if (isLoading) return <div>Loading bookings...</div>;
+  if (error) return <div>Error loading bookings: {error.message}</div>;
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -125,7 +90,7 @@ export default function OwnerDashboard(){
                 <div>
                   <p className="text-sm font-medium text-gray-600">This Month Revenue</p>
                   <p className="text-2xl font-semibold text-gray-900">
-                    ${bookings.filter(b => b.status === "ACCEPTED").reduce((sum, b) => sum + b.totalPrice, 0)}
+                    ${bookings.filter(b => b.status === "ACCEPTED").reduce((sum, b) => sum + (b.total_price || 0), 0)}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
@@ -159,34 +124,34 @@ export default function OwnerDashboard(){
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
                       {bookings.map((booking) => (
-                        <tr key={booking.id} className="hover:bg-gray-50">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <img
-                                className="w-10 h-10 rounded-full object-cover"
-                                src={booking.traveler.avatar}
-                                alt={booking.traveler.name}
-                              />
-                              <div className="ml-4">
-                                <div className="text-sm font-medium text-gray-900">{booking.traveler.name}</div>
-                                <div className="text-sm text-gray-500">#{booking.id}</div>
-                              </div>
+                      <tr key={booking.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="flex items-center">
+                            <img
+                              className="w-10 h-10 rounded-full object-cover"
+                              src={booking.traveler?.avatar_url || "https://picsum.photos/seed/traveler/100/100"}
+                              alt={booking.traveler?.name || "Traveler"}
+                            />
+                            <div className="ml-4">
+                              <div className="text-sm font-medium text-gray-900">{booking.traveler?.name || "Unknown Traveler"}</div>
+                              <div className="text-sm text-gray-500">#{booking.id}</div>
                             </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">{booking.propertyName}</div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-gray-900">
-                              {formatDate(booking.startDate)} - {formatDate(booking.endDate)}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            {booking.guests}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                            ${booking.totalPrice}
-                          </td>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{booking.property?.name || `Property ${booking.property_id}`}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">
+                            {formatDate(booking.start_date)} - {formatDate(booking.end_date)}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {booking.guests}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          ${booking.total_price}
+                        </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(booking.status)}`}>
                               {booking.status}
@@ -232,11 +197,11 @@ export default function OwnerDashboard(){
                     <div className="flex items-center">
                       <img
                         className="w-12 h-12 rounded-full object-cover"
-                        src={booking.traveler.avatar}
-                        alt={booking.traveler.name}
+                        src={booking.traveler?.avatar_url || "https://picsum.photos/seed/traveler/100/100"}
+                        alt={booking.traveler?.name || "Traveler"}
                       />
                       <div className="ml-3">
-                        <div className="font-medium text-gray-900">{booking.traveler.name}</div>
+                        <div className="font-medium text-gray-900">{booking.traveler?.name || "Unknown Traveler"}</div>
                         <div className="text-sm text-gray-500">#{booking.id}</div>
                       </div>
                     </div>
@@ -248,12 +213,12 @@ export default function OwnerDashboard(){
                   <div className="space-y-2 mb-4">
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Property:</span>
-                      <span className="text-sm font-medium">{booking.propertyName}</span>
+                      <span className="text-sm font-medium">{booking.property?.name || `Property ${booking.property_id}`}</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Dates:</span>
                       <span className="text-sm font-medium">
-                        {formatDate(booking.startDate)} - {formatDate(booking.endDate)}
+                        {formatDate(booking.start_date)} - {formatDate(booking.end_date)}
                       </span>
                     </div>
                     <div className="flex justify-between">
@@ -262,7 +227,7 @@ export default function OwnerDashboard(){
                     </div>
                     <div className="flex justify-between">
                       <span className="text-sm text-gray-600">Total:</span>
-                      <span className="text-sm font-medium">${booking.totalPrice}</span>
+                      <span className="text-sm font-medium">${booking.total_price}</span>
                     </div>
                   </div>
 
