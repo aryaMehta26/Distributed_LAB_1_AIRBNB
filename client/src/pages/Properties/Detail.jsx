@@ -1,15 +1,51 @@
 import { useParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import BookingForm from "../../components/Forms/BookingForm";
+import { toast } from "sonner";
 
 export default function PropertyDetail(){
   const { id } = useParams();
+  const queryClient = useQueryClient();
   
   const { data, isLoading, error } = useQuery({ 
     queryKey: ["property", id], 
     queryFn: async () => (await api.get(`/api/properties/${id}`)).data 
   });
+
+  // Check if property is in favorites
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: async () => {
+      const response = await api.get('/api/favorites');
+      return response.data;
+    }
+  });
+
+  const isFavorite = favorites.some(fav => fav.property_id === parseInt(id));
+
+  // Add/Remove from favorites mutation
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async () => {
+      if (isFavorite) {
+        await api.delete(`/api/favorites/${id}`);
+      } else {
+        await api.post('/api/favorites', { property_id: parseInt(id) });
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['favorites']);
+      toast.success(isFavorite ? 'Removed from favorites' : 'Added to favorites');
+    },
+    onError: (error) => {
+      toast.error('Failed to update favorites');
+      console.error('Favorite error:', error);
+    }
+  });
+
+  const handleToggleFavorite = () => {
+    toggleFavoriteMutation.mutate();
+  };
 
   if (isLoading) {
     return (
@@ -77,7 +113,22 @@ export default function PropertyDetail(){
           <div className="lg:col-span-2">
             {/* Header */}
             <div className="mb-6">
-              <h1 className="text-3xl font-semibold text-gray-900 mb-2">{data.name}</h1>
+              <div className="flex justify-between items-start mb-2">
+                <h1 className="text-3xl font-semibold text-gray-900">{data.name}</h1>
+                <button
+                  onClick={handleToggleFavorite}
+                  disabled={toggleFavoriteMutation.isPending}
+                  className={`p-2 rounded-full transition-colors ${
+                    isFavorite 
+                      ? 'bg-red-100 text-red-600 hover:bg-red-200' 
+                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                  }`}
+                >
+                  <svg className="w-6 h-6" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                  </svg>
+                </button>
+              </div>
               <div className="flex items-center gap-4 text-gray-600 mb-4">
                 <div className="flex items-center gap-1">
                   <svg className="w-4 h-4 text-gray-900" fill="currentColor" viewBox="0 0 20 20">
