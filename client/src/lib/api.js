@@ -1,18 +1,33 @@
-import axios from "axios";
+import axios from 'axios';
 
-// Point to FastAPI backend
-const baseURL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
-
+// Main backend API (Python FastAPI on port 8000)
 export const api = axios.create({
-  baseURL,
-  withCredentials: true,
+  baseURL: 'http://localhost:8000',
+  headers: {
+    'Content-Type': 'application/json',
+  },
 });
 
-// Add token to every request
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+// AI Agent API (same as main API on port 8000)
+export const aiApi = axios.create({
+  baseURL: 'http://localhost:8000',
+  headers: {
+    'Content-Type': 'application/json',
+  },
 });
+
+// Request interceptor for auth token
+api.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+export default api;

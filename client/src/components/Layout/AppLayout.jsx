@@ -94,8 +94,8 @@ export default function AppLayout() {
         <Outlet />
       </main>
 
-      <AgentDrawer open={open} onClose={() => setOpen(false)} />
-      <FloatingAgentButton onClick={() => setOpen(true)} />
+      <AgentDrawer isOpen={open} onClose={() => setOpen(false)} />
+      <FloatingAgentButton onClick={() => setOpen(true)} isOpen={open} />
     </div>
   );
 }
