@@ -16,11 +16,12 @@ router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 @router.post("/dev", response_model=BookingResponse)
 async def create_booking_dev(
     booking_data: BookingCreate,
+    traveler_id: Optional[int] = Query(None, description="DEV ONLY: traveler id to save booking under"),
     db: Session = Depends(get_db)
 ):
     """Create a new booking without authentication (DEVELOPMENT ONLY)"""
-    # Use a default traveler user (ID 1 - John Traveler)
-    traveler_id = 1
+    # Use provided traveler_id or default traveler user (ID 1)
+    traveler_id = traveler_id or 1
     
     # Check if property exists
     property = db.query(Property).filter(Property.id == booking_data.property_id).first()
@@ -61,13 +62,14 @@ async def create_booking_dev(
 @router.post("", response_model=BookingResponse)
 async def create_booking(
     booking_data: BookingCreate,
+    traveler_id: Optional[int] = Query(None, description="DEV ONLY: traveler id to save booking under"),
     db: Session = Depends(get_db)
     # Temporarily removed authentication for testing
     # current_user: User = Depends(get_current_user)
 ):
     """Create a new booking (temporarily without authentication for testing)"""
-    # Use default traveler (John Traveler - ID 1)
-    traveler_id = 1
+    # Use provided traveler_id or default demo (ID 1)
+    traveler_id = traveler_id or 1
     
     # Check if property exists
     property = db.query(Property).filter(Property.id == booking_data.property_id).first()
@@ -136,20 +138,28 @@ async def create_booking(
 async def get_bookings(
     role: Optional[str] = Query(None, description="Filter by role (traveler or owner)"),
     status: Optional[BookingStatus] = Query(None),
+    owner_id: Optional[int] = Query(None, description="DEV ONLY: owner id to filter without auth"),
+    traveler_id: Optional[int] = Query(None, description="DEV ONLY: traveler id to filter without auth"),
     db: Session = Depends(get_db)
-    # Temporarily removed authentication for testing
-    # current_user: User = Depends(get_current_user)
 ):
-    """Get bookings (temporarily without authentication for testing)"""
+    """Get bookings.
+
+    DEV behavior: when role==owner and no authentication is provided, you can pass
+    owner_id to filter bookings by property owner without a token.
+    If owner_id is omitted, all bookings are returned for the owner view.
+    Traveler view still returns demo traveler (ID 1).
+    """
     query = db.query(Booking)
-    
-    # For testing, show bookings based on role
+
+    # Owner view (unauth allowed via owner_id)
     if role == "owner":
-        # Show bookings for properties owned by owner (ID 3 - Alice Owner)
-        query = query.join(Property).filter(Property.owner_id == 3)
+        query = query.join(Property)
+        if owner_id is not None:
+            query = query.filter(Property.owner_id == owner_id)
     else:
-        # Show bookings for traveler (ID 1 - John Traveler)
-        query = query.filter(Booking.traveler_id == 1)
+        # Traveler view (DEV: allow explicit traveler_id; default to demo user 1)
+        tid = traveler_id if traveler_id is not None else 1
+        query = query.filter(Booking.traveler_id == tid)
     
     # Filter by status if provided
     if status:
@@ -254,6 +264,53 @@ async def update_booking_status(
     db.commit()
     db.refresh(booking)
     
+    return BookingResponse(
+        id=booking.id,
+        property_id=booking.property_id,
+        traveler_id=booking.traveler_id,
+        start_date=booking.start_date,
+        end_date=booking.end_date,
+        guests=booking.guests,
+        total_price=booking.total_price,
+        status=booking.status,
+        created_at=booking.created_at,
+        updated_at=booking.updated_at,
+        property={
+            "id": property.id,
+            "name": property.name,
+            "location": property.location,
+            "photos": property.photos or [],
+            "price": property.price
+        } if property else None,
+        traveler={
+            "id": booking.traveler.id,
+            "name": booking.traveler.name,
+            "email": booking.traveler.email
+        } if booking.traveler else None
+    )
+
+# DEVELOPMENT ONLY: Update booking without authentication
+@router.patch("/{booking_id}/dev", response_model=BookingResponse)
+async def update_booking_status_dev(
+    booking_id: int,
+    booking_update: BookingUpdate,
+    db: Session = Depends(get_db)
+):
+    """DEV ONLY: Update booking status without authentication."""
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+
+    # Perform minimal validation similar to normal flow
+    if booking_update.status not in [BookingStatus.ACCEPTED, BookingStatus.CANCELLED, BookingStatus.PENDING]:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid status value")
+
+    booking.status = booking_update.status
+    booking.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(booking)
+
+    property = booking.property
     return BookingResponse(
         id=booking.id,
         property_id=booking.property_id,
