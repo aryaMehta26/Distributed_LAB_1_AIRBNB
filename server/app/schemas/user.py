@@ -10,6 +10,14 @@ class UserBase(BaseModel):
 
 class UserCreate(UserBase):
     password: str = Field(..., min_length=6)
+    # Optional profile fields at signup (to persist languages)
+    phone: Optional[str] = None
+    about: Optional[str] = None
+    city: Optional[str] = None
+    state: Optional[str] = None
+    country: Optional[str] = None
+    languages: Optional[List[str]] = None
+    gender: Optional[str] = None
 
 class UserLogin(BaseModel):
     email: EmailStr

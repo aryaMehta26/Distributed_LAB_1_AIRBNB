@@ -28,11 +28,17 @@ async def signup(user_data: UserCreate, db: Session = Depends(get_db)):
         email=user_data.email,
         name=user_data.name,
         role=user_data.role,
-        password_hash=hashed_password
+        password_hash=hashed_password,
+        phone=getattr(user_data, 'phone', None),
+        about=getattr(user_data, 'about', None),
+        city=getattr(user_data, 'city', None),
+        state=getattr(user_data, 'state', None),
+        country=getattr(user_data, 'country', None),
+        gender=getattr(user_data, 'gender', None)
     )
     
     # Handle languages if provided
-    if hasattr(user_data, 'languages') and user_data.languages:
+    if getattr(user_data, 'languages', None):
         new_user.languages = json.dumps(user_data.languages)
     
     db.add(new_user)
