@@ -21,7 +21,16 @@ export default function SearchBar({ onSearch }){
   }, []);
 
   const handleSearch = () => {
-    onSearch({ location, start, end, guests });
+    const searchParams = {
+      location: location || undefined,
+      guests: guests
+    };
+    
+    // Only add date parameters if they have values
+    if (start) searchParams.start = start;
+    if (end) searchParams.end = end;
+    
+    onSearch(searchParams);
   };
 
   const handleKeyPress = (e) => {

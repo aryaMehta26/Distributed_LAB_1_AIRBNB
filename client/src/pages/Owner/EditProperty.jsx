@@ -15,7 +15,10 @@ export default function EditProperty() {
   });
 
   const updatePropertyMutation = useMutation({
-    mutationFn: async (values) => (await api.put(`/api/properties/${id}`, values)).data,
+    mutationFn: async (values) => {
+      const ownerId = data?.owner_id || 3; // Use the property's owner_id or default to 3
+      return (await api.put(`/api/properties/${id}?owner_id=${ownerId}`, values)).data;
+    },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["properties"] });
       queryClient.invalidateQueries({ queryKey: ["property", id] });
@@ -29,7 +32,17 @@ export default function EditProperty() {
   });
 
   const handleSubmit = async (values) => {
-    await updatePropertyMutation.mutateAsync(values);
+    console.log("EditProperty: handleSubmit called with values:", values);
+    console.log("EditProperty: updatePropertyMutation:", updatePropertyMutation);
+    try {
+      const result = await updatePropertyMutation.mutateAsync(values);
+      console.log("EditProperty: mutation completed successfully", result);
+      toast.success("Property updated successfully!");
+      navigate("/owner/properties");
+    } catch (error) {
+      console.error("EditProperty: mutation failed:", error);
+      toast.error("Failed to update property. Please try again.");
+    }
   };
 
   const handleCancel = () => {

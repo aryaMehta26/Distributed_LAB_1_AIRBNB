@@ -24,6 +24,10 @@ export default function AppLayout() {
     { label: "Homes", path: "/properties" },
     { label: "Experiences", path: "/experiences" },
     { label: "Services", path: "/services" },
+    { 
+      label: "Favorites", 
+      path: user?.role === "OWNER" ? "/owner/favorites" : "/traveler/favorites" 
+    },
   ];
 
   const isActiveCategory = (path) => {
