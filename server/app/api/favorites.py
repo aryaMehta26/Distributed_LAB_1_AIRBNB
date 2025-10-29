@@ -1,7 +1,7 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
-from typing import List
+from typing import List, Optional
 from app.database import get_db
 from app.models.favorite import Favorite
 from app.models.property import Property
@@ -13,12 +13,16 @@ router = APIRouter(prefix="/api/favorites", tags=["Favorites"])
 
 @router.get("/", response_model=List[FavoriteResponse])
 async def get_favorites(
-    db: Session = Depends(get_db),
-    current_traveler: User = Depends(get_current_traveler)
+    user_id: Optional[int] = Query(1, description="User ID to get favorites for (DEV only)"),
+    db: Session = Depends(get_db)
+    # Temporarily removed authentication for development
+    # current_traveler: User = Depends(get_current_traveler)
 ):
-    """Get all favorite properties for current traveler"""
+    """Get all favorite properties for specified user (DEV: no auth required)"""
+    # For development, we use user_id query parameter
+    # In production, this would come from the authenticated user's JWT token
     favorites = db.query(Favorite).filter(
-        Favorite.traveler_id == current_traveler.id
+        Favorite.traveler_id == user_id
     ).all()
     
     result = []
@@ -49,10 +53,15 @@ async def get_favorites(
 @router.post("/{property_id}", response_model=FavoriteResponse)
 async def add_favorite(
     property_id: int,
-    db: Session = Depends(get_db),
-    current_traveler: User = Depends(get_current_traveler)
+    user_id: Optional[int] = Query(1, description="User ID to add favorite for (DEV only)"),
+    db: Session = Depends(get_db)
+    # Temporarily removed authentication for development
+    # current_traveler: User = Depends(get_current_traveler)
 ):
-    """Add a property to favorites"""
+    """Add a property to favorites (DEV: no auth required)"""
+    # Use user_id from query parameter for development
+    traveler_id = user_id
+    
     # Check if property exists
     property = db.query(Property).filter(Property.id == property_id).first()
     if not property:
@@ -64,7 +73,7 @@ async def add_favorite(
     # Check if already favorited
     existing_favorite = db.query(Favorite).filter(
         and_(
-            Favorite.traveler_id == current_traveler.id,
+            Favorite.traveler_id == traveler_id,
             Favorite.property_id == property_id
         )
     ).first()
@@ -77,7 +86,7 @@ async def add_favorite(
     
     # Create new favorite
     new_favorite = Favorite(
-        traveler_id=current_traveler.id,
+        traveler_id=traveler_id,
         property_id=property_id
     )
     
@@ -107,13 +116,18 @@ async def add_favorite(
 @router.delete("/{property_id}")
 async def remove_favorite(
     property_id: int,
-    db: Session = Depends(get_db),
-    current_traveler: User = Depends(get_current_traveler)
+    user_id: Optional[int] = Query(1, description="User ID to remove favorite for (DEV only)"),
+    db: Session = Depends(get_db)
+    # Temporarily removed authentication for development
+    # current_traveler: User = Depends(get_current_traveler)
 ):
-    """Remove a property from favorites"""
+    """Remove a property from favorites (DEV: no auth required)"""
+    # Use user_id from query parameter for development
+    traveler_id = user_id
+    
     favorite = db.query(Favorite).filter(
         and_(
-            Favorite.traveler_id == current_traveler.id,
+            Favorite.traveler_id == traveler_id,
             Favorite.property_id == property_id
         )
     ).first()

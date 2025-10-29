@@ -16,6 +16,51 @@ from app.config import settings
 
 router = APIRouter(prefix="/api/properties", tags=["Properties"])
 
+@router.get("", response_model=List[PropertyResponse])
+async def get_properties(
+    owner_id: Optional[int] = Query(None, description="Filter by owner ID"),
+    db: Session = Depends(get_db)
+):
+    """Get properties with optional owner filtering"""
+    query = db.query(Property)
+    
+    # Filter by owner if specified
+    if owner_id:
+        query = query.filter(Property.owner_id == owner_id)
+    
+    properties = query.order_by(Property.created_at.desc()).all()
+    
+    # Convert to response format
+    result = []
+    for prop in properties:
+        result.append(PropertyResponse(
+            id=prop.id,
+            owner_id=prop.owner_id,
+            name=prop.name,
+            type=prop.type,
+            location=prop.location,
+            description=prop.description,
+            photos=prop.photos or [],
+            amenities=prop.amenities or [],
+            price=prop.price,
+            bedrooms=prop.bedrooms,
+            bathrooms=prop.bathrooms,
+            max_guests=prop.max_guests,
+            rating=prop.rating,
+            total_reviews=prop.total_reviews,
+            availability=prop.availability or {},
+            created_at=prop.created_at,
+            updated_at=prop.updated_at,
+            owner={
+                "id": prop.owner.id,
+                "name": prop.owner.name,
+                "email": prop.owner.email,
+                "avatar_url": prop.owner.avatar_url
+            }
+        ))
+    
+    return result
+
 @router.get("/search")
 async def search_properties(
     location: Optional[str] = Query(None),
@@ -68,6 +113,7 @@ async def search_properties(
             "location": prop.location,
             "price": prop.price,
             "image": prop.photos[0] if prop.photos and len(prop.photos) > 0 else "https://picsum.photos/seed/default/800/400",
+            "photos": prop.photos or [],
             "bedrooms": prop.bedrooms,
             "bathrooms": prop.bathrooms,
             "rating": prop.rating,
@@ -124,14 +170,15 @@ async def get_property(
     return response
 
 @router.post("/", response_model=PropertyResponse)
+@router.post("", response_model=PropertyResponse)
 async def create_property(
     property_data: PropertyCreate,
-    db: Session = Depends(get_db),
-    current_owner: User = Depends(get_current_owner)
+    owner_id: Optional[int] = Query(3, description="Owner ID for development"),
+    db: Session = Depends(get_db)
 ):
-    """Create a new property (owners only)"""
+    """Create a new property (DEV: no auth required)"""
     new_property = Property(
-        owner_id=current_owner.id,
+        owner_id=owner_id,
         name=property_data.name,
         type=property_data.type,
         location=property_data.location,
@@ -173,14 +220,16 @@ async def create_property(
 async def update_property(
     property_id: int,
     property_data: PropertyUpdate,
-    db: Session = Depends(get_db),
-    current_owner: User = Depends(get_current_owner)
+    owner_id: Optional[int] = Query(3, description="Owner ID for development"),
+    db: Session = Depends(get_db)
+    # Temporarily removed authentication for development
+    # current_owner: User = Depends(get_current_owner)
 ):
-    """Update a property (owners only)"""
+    """Update a property (DEV: no auth required)"""
     property = db.query(Property).filter(
         and_(
             Property.id == property_id,
-            Property.owner_id == current_owner.id
+            Property.owner_id == owner_id
         )
     ).first()
     
