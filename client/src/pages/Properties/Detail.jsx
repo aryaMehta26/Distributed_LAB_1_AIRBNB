@@ -3,10 +3,18 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import BookingForm from "../../components/Forms/BookingForm";
 import { toast } from "sonner";
+import { useAuth } from "../../app/auth";
 
 export default function PropertyDetail(){
   const { id } = useParams();
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://picsum.photos/seed/property/400/300";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
   
   const { data, isLoading, error } = useQuery({ 
     queryKey: ["property", id], 
@@ -15,11 +23,13 @@ export default function PropertyDetail(){
 
   // Check if property is in favorites
   const { data: favorites = [] } = useQuery({
-    queryKey: ['favorites'],
+    queryKey: ['favorites', user?.id],
     queryFn: async () => {
-      const response = await api.get('/api/favorites');
+      const userId = user?.id || 1; // Default to user ID 1 for development
+      const response = await api.get(`/api/favorites/?user_id=${userId}`);
       return response.data;
-    }
+    },
+    enabled: !!user // Only run when user is loaded
   });
 
   const isFavorite = favorites.some(fav => fav.property_id === parseInt(id));
@@ -27,10 +37,11 @@ export default function PropertyDetail(){
   // Add/Remove from favorites mutation
   const toggleFavoriteMutation = useMutation({
     mutationFn: async () => {
+      const userId = user?.id || 1; // Default to user ID 1 for development
       if (isFavorite) {
-        await api.delete(`/api/favorites/${id}`);
+        await api.delete(`/api/favorites/${id}?user_id=${userId}`);
       } else {
-        await api.post('/api/favorites', { property_id: parseInt(id) });
+        await api.post(`/api/favorites/${id}?user_id=${userId}`);
       }
     },
     onSuccess: () => {
@@ -84,27 +95,40 @@ export default function PropertyDetail(){
   return (
     <div className="min-h-screen bg-white">
       {/* Image Gallery */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-96 overflow-hidden">
-        <div className="md:col-span-1">
+      <div className="grid grid-cols-4 grid-rows-2 gap-2 h-80 md:h-96">
+        {/* Big left image (2x2) */}
+        <div className="col-span-4 md:col-span-2 md:row-span-2">
           <img 
-            src={data.photos?.[0] || "https://picsum.photos/seed/a/1200/600"} 
+            src={resolveImageUrl(data.photos?.[0]) || "https://picsum.photos/seed/a/1200/600"} 
             alt={data.name} 
-            className="w-full h-full object-cover" 
+            className="w-full h-full object-cover rounded-l-lg md:rounded-l-xl"
           />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          {(data.photos?.slice(1, 3) || [
-            "https://picsum.photos/seed/b/1200/600",
-            "https://picsum.photos/seed/c/1200/600"
-          ]).map((image, index) => (
-            <img 
-              key={index}
-              src={image} 
-              alt={`${data.name} ${index + 2}`} 
-              className="w-full h-full object-cover" 
-            />
-          ))}
-        </div>
+        {/* Four smaller images on the right in 2x2 grid */}
+        {(() => {
+          const thumbs = (data.photos || []).slice(1, 5);
+          while (thumbs.length < 4) {
+            thumbs.push("https://picsum.photos/seed/placeholder/1200/600");
+          }
+          return thumbs.map((image, index) => {
+            const rounded = index === 0
+              ? "md:rounded-tr-xl"
+              : index === 1
+                ? ""
+                : index === 2
+                  ? ""
+                  : "md:rounded-br-xl";
+            return (
+              <div key={index} className="col-span-2 md:col-span-1 row-span-1">
+                <img
+                  src={resolveImageUrl(image)}
+                  alt={`${data.name} ${index + 2}`}
+                  className={`w-full h-full object-cover rounded-none ${rounded}`}
+                />
+              </div>
+            );
+          });
+        })()}
       </div>
 
       <div className="container mx-auto px-4 py-8">
@@ -150,13 +174,13 @@ export default function PropertyDetail(){
             <div className="border-t border-b py-6 mb-6">
               <div className="flex items-center gap-4">
                 <img 
-                  src="https://picsum.photos/seed/host/100/100" 
+                  src={resolveImageUrl(data.owner?.avatar_url) || "https://picsum.photos/seed/host/100/100"} 
                   alt="Host"
                   className="w-12 h-12 rounded-full object-cover"
                 />
                 <div>
-                  <h3 className="font-semibold">Hosted by Sarah Johnson</h3>
-                  <p className="text-sm text-gray-600">Joined in 2020</p>
+                  <h3 className="font-semibold">Hosted by {data.owner?.name || "Unknown Host"}</h3>
+                  <p className="text-sm text-gray-600">Joined in {data.owner?.created_at ? new Date(data.owner.created_at).getFullYear() : "2020"}</p>
                 </div>
               </div>
             </div>
