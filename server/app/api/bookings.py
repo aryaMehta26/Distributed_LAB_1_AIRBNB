@@ -120,6 +120,37 @@ async def create_booking(
     db.commit()
     db.refresh(new_booking)
     
+    # Publish booking creation event to Kafka for async processing
+    try:
+        from app.utils.kafka_producer import publish_booking_event
+        import os
+        
+        bookings_topic = os.getenv("KAFKA_BOOKINGS_TOPIC", "bookings")
+        booking_data = {
+            "id": new_booking.id,
+            "property_id": new_booking.property_id,
+            "traveler_id": new_booking.traveler_id,
+            "start_date": new_booking.start_date.isoformat(),
+            "end_date": new_booking.end_date.isoformat(),
+            "guests": new_booking.guests,
+            "total_price": new_booking.total_price,
+            "status": new_booking.status.value,
+            "created_at": new_booking.created_at.isoformat(),
+            "updated_at": new_booking.updated_at.isoformat()
+        }
+        
+        publish_booking_event(
+            topic=bookings_topic,
+            event_type="booking_created",
+            booking_data=booking_data,
+            key=str(new_booking.id)
+        )
+    except Exception as e:
+        # Log error but don't fail the request
+        import logging
+        logger = logging.getLogger(__name__)
+        logger.error(f"Failed to publish booking event to Kafka: {e}")
+    
     # Return simple response format for frontend
     return {
         "id": new_booking.id,
