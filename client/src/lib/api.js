@@ -1,16 +1,20 @@
 import axios from 'axios';
 
-// Main backend API (Python FastAPI on port 8000)
+// Get API URLs from environment variables (fallback to localhost for development)
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const AI_API_URL = import.meta.env.VITE_AI_API_URL || 'http://localhost:8001';
+
+// Main backend API (Python FastAPI)
 export const api = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// AI Agent API (same as main API on port 8000)
+// AI Agent API
 export const aiApi = axios.create({
-  baseURL: 'http://localhost:8000',
+  baseURL: AI_API_URL,
   headers: {
     'Content-Type': 'application/json',
   },
