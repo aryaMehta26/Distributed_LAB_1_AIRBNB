@@ -3,9 +3,9 @@ from datetime import datetime
 from typing import Optional
 
 class FavoriteResponse(BaseModel):
-    id: int
-    traveler_id: int
-    property_id: int
+    id: str
+    traveler_id: str
+    property_id: str
     created_at: datetime
     property: Optional[dict] = None
     

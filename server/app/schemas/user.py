@@ -27,7 +27,7 @@ class UserUpdate(BaseModel):
     avatar_url: Optional[str] = None
 
 class UserProfile(UserBase):
-    id: int
+    id: str  # MongoDB ObjectId as string
     phone: Optional[str] = None
     about: Optional[str] = None
     city: Optional[str] = None
@@ -42,7 +42,7 @@ class UserProfile(UserBase):
         from_attributes = True
 
 class UserResponse(UserBase):
-    id: int
+    id: str  # MongoDB ObjectId as string
     avatar_url: Optional[str] = None
     
     class Config:

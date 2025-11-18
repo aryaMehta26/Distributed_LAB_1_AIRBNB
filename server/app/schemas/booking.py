@@ -4,7 +4,7 @@ from typing import Optional
 from app.models.booking import BookingStatus
 
 class BookingBase(BaseModel):
-    property_id: int
+    property_id: str  # MongoDB ObjectId as string
     start_date: date
     end_date: date
     guests: int = Field(..., ge=1)
@@ -22,8 +22,8 @@ class BookingUpdate(BaseModel):
     status: BookingStatus
 
 class BookingResponse(BookingBase):
-    id: int
-    traveler_id: int
+    id: str  # MongoDB ObjectId as string
+    traveler_id: str  # MongoDB ObjectId as string
     total_price: float
     status: BookingStatus
     created_at: datetime

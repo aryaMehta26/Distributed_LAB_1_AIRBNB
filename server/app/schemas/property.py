@@ -31,8 +31,8 @@ class PropertyUpdate(BaseModel):
     availability: Optional[Dict[str, Any]] = None
 
 class PropertyResponse(PropertyBase):
-    id: int
-    owner_id: int
+    id: str  # MongoDB ObjectId as string
+    owner_id: str  # MongoDB ObjectId as string
     photos: List[str] = []
     amenities: List[str] = []
     availability: Dict[str, Any] = {}
