@@ -7,7 +7,6 @@ from pathlib import Path
 from PIL import Image
 from app.config import settings
 from app.utils.auth import get_current_user
-from app.models.user import User
 
 router = APIRouter(prefix="/api", tags=["Uploads"])
 
@@ -32,7 +31,7 @@ def generate_unique_filename(original_filename: str) -> str:
 @router.post("/uploads")
 async def upload_image(
     file: UploadFile = File(...),
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Upload a single image file"""
     # Validate file
@@ -93,7 +92,7 @@ async def upload_image(
 @router.post("/images")
 async def upload_multiple_images(
     files: List[UploadFile] = File(...),
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Upload multiple image files"""
     if len(files) > 10:
@@ -163,7 +162,7 @@ async def upload_multiple_images(
 @router.delete("/{filename}")
 async def delete_uploaded_file(
     filename: str,
-    current_user: User = Depends(get_current_user)
+    current_user: dict = Depends(get_current_user)
 ):
     """Delete an uploaded file"""
     file_path = UPLOAD_DIR / filename
