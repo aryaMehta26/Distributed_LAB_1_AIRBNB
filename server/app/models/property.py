@@ -1,30 +1,65 @@
-from sqlalchemy import Column, Integer, String, Float, Text, ForeignKey, DateTime, JSON
-from sqlalchemy.orm import relationship
+"""
+Property model for MongoDB
+"""
+from typing import Optional, List, Dict, Any
 from datetime import datetime
-from app.database import Base
+from bson import ObjectId
 
-class Property(Base):
-    __tablename__ = "properties"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    owner_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    name = Column(String(200), nullable=False)
-    type = Column(String(50), nullable=False)  # Apartment, House, Villa, etc.
-    location = Column(String(300), nullable=False)
-    description = Column(Text)
-    photos = Column(JSON)  # List of photo URLs
-    amenities = Column(JSON)  # List of amenities
-    price = Column(Float, nullable=False)
-    bedrooms = Column(Integer, default=1)
-    bathrooms = Column(Integer, default=1)
-    max_guests = Column(Integer, default=2)
-    availability = Column(JSON)  # Available dates
-    rating = Column(Float, default=0)
-    total_reviews = Column(Integer, default=0)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-    
-    # Relationships
-    owner = relationship("User", back_populates="properties")
-    bookings = relationship("Booking", back_populates="property", cascade="all, delete-orphan")
-    favorites = relationship("Favorite", back_populates="property", cascade="all, delete-orphan")
+# Collection name
+PROPERTY_COLLECTION = "properties"
+
+def property_to_dict(property_doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert MongoDB property document to dictionary"""
+    return {
+        "id": str(property_doc["_id"]),
+        "owner_id": str(property_doc.get("owner_id")),
+        "name": property_doc.get("name"),
+        "type": property_doc.get("type"),
+        "location": property_doc.get("location"),
+        "description": property_doc.get("description"),
+        "photos": property_doc.get("photos", []),
+        "amenities": property_doc.get("amenities", []),
+        "price": property_doc.get("price"),
+        "bedrooms": property_doc.get("bedrooms", 1),
+        "bathrooms": property_doc.get("bathrooms", 1),
+        "max_guests": property_doc.get("max_guests", 2),
+        "availability": property_doc.get("availability", {}),
+        "rating": property_doc.get("rating", 0.0),
+        "total_reviews": property_doc.get("total_reviews", 0),
+        "created_at": property_doc.get("created_at", datetime.utcnow()),
+        "updated_at": property_doc.get("updated_at", datetime.utcnow())
+    }
+
+def create_property_document(property_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Create MongoDB property document from data"""
+    now = datetime.utcnow()
+    return {
+        "owner_id": ObjectId(property_data["owner_id"]) if isinstance(property_data["owner_id"], str) else property_data["owner_id"],
+        "name": property_data["name"],
+        "type": property_data["type"],
+        "location": property_data["location"],
+        "description": property_data.get("description"),
+        "photos": property_data.get("photos", []),
+        "amenities": property_data.get("amenities", []),
+        "price": property_data["price"],
+        "bedrooms": property_data.get("bedrooms", 1),
+        "bathrooms": property_data.get("bathrooms", 1),
+        "max_guests": property_data.get("max_guests", 2),
+        "availability": property_data.get("availability", {}),
+        "rating": property_data.get("rating", 0.0),
+        "total_reviews": property_data.get("total_reviews", 0),
+        "created_at": now,
+        "updated_at": now
+    }
+
+def update_property_document(existing: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
+    """Update property document with new values"""
+    updated = existing.copy()
+    for key, value in updates.items():
+        if value is not None:
+            if key == "owner_id" and isinstance(value, str):
+                updated[key] = ObjectId(value)
+            else:
+                updated[key] = value
+    updated["updated_at"] = datetime.utcnow()
+    return updated

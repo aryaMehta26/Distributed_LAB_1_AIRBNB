@@ -1,21 +1,26 @@
-from sqlalchemy import Column, Integer, ForeignKey, DateTime, UniqueConstraint
-from sqlalchemy.orm import relationship
+"""
+Favorite model for MongoDB
+"""
+from typing import Dict, Any
 from datetime import datetime
-from app.database import Base
+from bson import ObjectId
 
-class Favorite(Base):
-    __tablename__ = "favorites"
-    
-    id = Column(Integer, primary_key=True, index=True)
-    traveler_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    property_id = Column(Integer, ForeignKey("properties.id"), nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
-    
-    # Unique constraint to prevent duplicate favorites
-    __table_args__ = (
-        UniqueConstraint('traveler_id', 'property_id', name='unique_user_property_favorite'),
-    )
-    
-    # Relationships
-    user = relationship("User", back_populates="favorites")
-    property = relationship("Property", back_populates="favorites")
+# Collection name
+FAVORITE_COLLECTION = "favorites"
+
+def favorite_to_dict(favorite_doc: Dict[str, Any]) -> Dict[str, Any]:
+    """Convert MongoDB favorite document to dictionary"""
+    return {
+        "id": str(favorite_doc["_id"]),
+        "traveler_id": str(favorite_doc.get("traveler_id")),
+        "property_id": str(favorite_doc.get("property_id")),
+        "created_at": favorite_doc.get("created_at", datetime.utcnow())
+    }
+
+def create_favorite_document(favorite_data: Dict[str, Any]) -> Dict[str, Any]:
+    """Create MongoDB favorite document from data"""
+    return {
+        "traveler_id": ObjectId(favorite_data["traveler_id"]) if isinstance(favorite_data["traveler_id"], str) else favorite_data["traveler_id"],
+        "property_id": ObjectId(favorite_data["property_id"]) if isinstance(favorite_data["property_id"], str) else favorite_data["property_id"],
+        "created_at": datetime.utcnow()
+    }
