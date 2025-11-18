@@ -7,13 +7,27 @@ env_path = Path(__file__).parent.parent / '.env'
 load_dotenv(env_path)
 
 class Settings:
-    # Database - Using SQLite for quick setup (switch to MySQL in production)
-    DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./airbnb.db")
-    DB_HOST = os.getenv("DB_HOST", "localhost")
-    DB_PORT = int(os.getenv("DB_PORT", 3306))
-    DB_USER = os.getenv("DB_USER", "root")
-    DB_PASSWORD = os.getenv("DB_PASSWORD", "password")
-    DB_NAME = os.getenv("DB_NAME", "airbnb_db")
+    # Database - MongoDB
+    MONGODB_URL = os.getenv("MONGODB_URL", "mongodb://localhost:27017")
+    MONGODB_DB_NAME = os.getenv("MONGODB_DB_NAME", "airbnb_db")
+    MONGODB_USER = os.getenv("MONGODB_USER", "")
+    MONGODB_PASSWORD = os.getenv("MONGODB_PASSWORD", "")
+    
+    # Build MongoDB connection string
+    @property
+    def MONGODB_CONNECTION_STRING(self):
+        from urllib.parse import quote_plus
+        if self.MONGODB_USER and self.MONGODB_PASSWORD:
+            # Extract host and port from MONGODB_URL
+            url_parts = self.MONGODB_URL.replace('mongodb://', '').split('/')
+            host_port = url_parts[0] if url_parts else 'localhost:27017'
+            # Format: mongodb://user:password@host:port/database?authSource=admin
+            user = quote_plus(self.MONGODB_USER)
+            password = quote_plus(self.MONGODB_PASSWORD)
+            return f"mongodb://{user}:{password}@{host_port}/{self.MONGODB_DB_NAME}?authSource=admin"
+        else:
+            # No authentication
+            return f"{self.MONGODB_URL}/{self.MONGODB_DB_NAME}"
     
     # Security
     SECRET_KEY = os.getenv("SECRET_KEY", "your-secret-key-here-change-this-in-production")
