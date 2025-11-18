@@ -1,18 +1,17 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Form
-from sqlalchemy.orm import Session
-from sqlalchemy import and_, or_, func
+"""
+Property API endpoints with MongoDB
+"""
+from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+from motor.motor_asyncio import AsyncIOMotorDatabase
+from bson import ObjectId
 from typing import List, Optional
 from datetime import date
-import json
-import os
-import uuid
+import re
 from app.database import get_db
-from app.models.property import Property
-from app.models.user import User
-from app.models.favorite import Favorite
-from app.schemas.property import PropertyCreate, PropertyUpdate, PropertyResponse, PropertySearch
+from app.models.property import PROPERTY_COLLECTION, property_to_dict, create_property_document, update_property_document
+from app.models.user import USER_COLLECTION, user_to_dict
+from app.schemas.property import PropertyCreate, PropertyUpdate, PropertyResponse
 from app.utils.auth import get_current_user, get_current_owner
-from app.config import settings
 
 router = APIRouter(prefix="/api/properties", tags=["Properties"])
 
@@ -27,55 +26,60 @@ async def search_properties(
     property_type: Optional[str] = Query(None),
     page: Optional[int] = Query(1, ge=1),
     pageSize: Optional[int] = Query(20, ge=1, le=100),
-    db: Session = Depends(get_db)
+    db: AsyncIOMotorDatabase = Depends(get_db)
 ):
     """Search properties with filters"""
-    query = db.query(Property)
+    # Build MongoDB query
+    query = {}
     
-    # Apply filters
+    # Location filter (case-insensitive regex)
     if location:
-        query = query.filter(Property.location.ilike(f"%{location}%"))
+        query["location"] = {"$regex": location, "$options": "i"}
     
+    # Guests filter
     if guests:
-        query = query.filter(Property.max_guests >= guests)
+        query["max_guests"] = {"$gte": guests}
     
-    if min_price:
-        query = query.filter(Property.price >= min_price)
+    # Price range filter
+    if min_price is not None or max_price is not None:
+        price_query = {}
+        if min_price is not None:
+            price_query["$gte"] = min_price
+        if max_price is not None:
+            price_query["$lte"] = max_price
+        query["price"] = price_query
     
-    if max_price:
-        query = query.filter(Property.price <= max_price)
-    
+    # Property type filter
     if property_type:
-        query = query.filter(Property.type == property_type)
+        query["type"] = property_type
     
     # TODO: Add availability filtering based on start and end dates
-    # This would require checking the availability JSON field or related bookings
+    # This would require checking bookings collection for overlapping dates
     
-    # Get total count before pagination
-    total = query.count()
+    # Get total count
+    total = await db[PROPERTY_COLLECTION].count_documents(query)
     
     # Apply pagination
-    offset = (page - 1) * pageSize
-    properties = query.offset(offset).limit(pageSize).all()
+    skip = (page - 1) * pageSize
+    cursor = db[PROPERTY_COLLECTION].find(query).skip(skip).limit(pageSize)
+    properties = await cursor.to_list(length=pageSize)
     
     # Convert to response format
     items = []
-    for prop in properties:
-        # Simple format for search results
-        item = {
-            "id": prop.id,
-            "name": prop.name,
-            "location": prop.location,
-            "price": prop.price,
-            "image": prop.photos[0] if prop.photos and len(prop.photos) > 0 else "https://picsum.photos/seed/default/800/400",
-            "bedrooms": prop.bedrooms,
-            "bathrooms": prop.bathrooms,
-            "rating": prop.rating,
-            "total_reviews": prop.total_reviews
-        }
-        items.append(item)
+    for prop_doc in properties:
+        prop_dict = property_to_dict(prop_doc)
+        items.append({
+            "id": prop_dict["id"],
+            "name": prop_dict["name"],
+            "location": prop_dict["location"],
+            "price": prop_dict["price"],
+            "image": prop_dict["photos"][0] if prop_dict["photos"] and len(prop_dict["photos"]) > 0 else "https://picsum.photos/seed/default/800/400",
+            "bedrooms": prop_dict["bedrooms"],
+            "bathrooms": prop_dict["bathrooms"],
+            "rating": prop_dict["rating"],
+            "total_reviews": prop_dict["total_reviews"]
+        })
     
-    # Return in format expected by frontend
     return {
         "items": items,
         "total": total
@@ -83,42 +87,81 @@ async def search_properties(
 
 @router.get("/{property_id}", response_model=PropertyResponse)
 async def get_property(
-    property_id: int,
-    db: Session = Depends(get_db)
+    property_id: str,
+    request: Request,
+    db: AsyncIOMotorDatabase = Depends(get_db)
 ):
     """Get a specific property by ID"""
-    property = db.query(Property).filter(Property.id == property_id).first()
+    from app.utils.auth import verify_token
+    from app.models.user import USER_COLLECTION, user_to_dict
     
-    if not property:
+    current_user = None
+    # Try to get user if token is provided (optional)
+    try:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.split(" ")[1]
+            payload = verify_token(token)
+            if payload:
+                user_id = ObjectId(payload.get("sub"))
+                user_doc = await db[USER_COLLECTION].find_one({"_id": user_id})
+                if user_doc:
+                    current_user = user_to_dict(user_doc)
+    except:
+        pass  # No user, that's fine
+    try:
+        prop_id = ObjectId(property_id)
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid property ID"
+        )
+    
+    property_doc = await db[PROPERTY_COLLECTION].find_one({"_id": prop_id})
+    
+    if not property_doc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Property not found"
         )
     
+    prop_dict = property_to_dict(property_doc)
+    
+    # Get owner information
+    owner_id = property_doc.get("owner_id")
+    owner_doc = None
+    if owner_id:
+        owner_doc = await db[USER_COLLECTION].find_one({"_id": owner_id})
+    
+    # Check if favorited (if user is logged in)
+    is_favorite = False
+    if current_user:
+        favorite = await db["favorites"].find_one({
+            "traveler_id": ObjectId(current_user["id"]),
+            "property_id": prop_id
+        })
+        is_favorite = favorite is not None
+    
     response = PropertyResponse(
-        id=property.id,
-        owner_id=property.owner_id,
-        name=property.name,
-        type=property.type,
-        location=property.location,
-        description=property.description,
-        price=property.price,
-        bedrooms=property.bedrooms,
-        bathrooms=property.bathrooms,
-        max_guests=property.max_guests,
-        photos=property.photos or [],
-        amenities=property.amenities or [],
-        availability=property.availability or {},
-        rating=property.rating,
-        total_reviews=property.total_reviews,
-        created_at=property.created_at,
-        updated_at=property.updated_at,
-        owner={
-            "id": property.owner.id,
-            "name": property.owner.name,
-            "avatar_url": property.owner.avatar_url,
-            "email": property.owner.email
-        } if property.owner else None
+        id=prop_dict["id"],
+        owner_id=prop_dict["owner_id"],
+        name=prop_dict["name"],
+        type=prop_dict["type"],
+        location=prop_dict["location"],
+        description=prop_dict["description"],
+        price=prop_dict["price"],
+        bedrooms=prop_dict["bedrooms"],
+        bathrooms=prop_dict["bathrooms"],
+        max_guests=prop_dict["max_guests"],
+        photos=prop_dict["photos"],
+        amenities=prop_dict["amenities"],
+        availability=prop_dict["availability"],
+        rating=prop_dict["rating"],
+        total_reviews=prop_dict["total_reviews"],
+        created_at=prop_dict["created_at"],
+        updated_at=prop_dict["updated_at"],
+        owner=user_to_dict(owner_doc) if owner_doc else None,
+        is_favorite=is_favorite
     )
     
     return response
@@ -126,119 +169,105 @@ async def get_property(
 @router.post("/", response_model=PropertyResponse)
 async def create_property(
     property_data: PropertyCreate,
-    db: Session = Depends(get_db),
-    current_owner: User = Depends(get_current_owner)
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    current_owner: dict = Depends(get_current_owner)
 ):
     """Create a new property (owners only)"""
-    new_property = Property(
-        owner_id=current_owner.id,
-        name=property_data.name,
-        type=property_data.type,
-        location=property_data.location,
-        description=property_data.description,
-        price=property_data.price,
-        bedrooms=property_data.bedrooms,
-        bathrooms=property_data.bathrooms,
-        max_guests=property_data.max_guests,
-        photos=property_data.photos,
-        amenities=property_data.amenities,
-        availability=property_data.availability
-    )
+    property_doc = create_property_document({
+        "owner_id": current_owner["id"],
+        "name": property_data.name,
+        "type": property_data.type,
+        "location": property_data.location,
+        "description": property_data.description,
+        "price": property_data.price,
+        "bedrooms": property_data.bedrooms,
+        "bathrooms": property_data.bathrooms,
+        "max_guests": property_data.max_guests,
+        "photos": property_data.photos or [],
+        "amenities": property_data.amenities or [],
+        "availability": property_data.availability or {}
+    })
     
-    db.add(new_property)
-    db.commit()
-    db.refresh(new_property)
+    result = await db[PROPERTY_COLLECTION].insert_one(property_doc)
+    property_doc["_id"] = result.inserted_id
     
-    return PropertyResponse(
-        id=new_property.id,
-        owner_id=new_property.owner_id,
-        name=new_property.name,
-        type=new_property.type,
-        location=new_property.location,
-        description=new_property.description,
-        price=new_property.price,
-        bedrooms=new_property.bedrooms,
-        bathrooms=new_property.bathrooms,
-        max_guests=new_property.max_guests,
-        photos=new_property.photos or [],
-        amenities=new_property.amenities or [],
-        availability=new_property.availability or {},
-        rating=new_property.rating,
-        total_reviews=new_property.total_reviews,
-        created_at=new_property.created_at,
-        updated_at=new_property.updated_at
-    )
+    prop_dict = property_to_dict(property_doc)
+    return PropertyResponse(**prop_dict)
 
 @router.put("/{property_id}", response_model=PropertyResponse)
 async def update_property(
-    property_id: int,
+    property_id: str,
     property_data: PropertyUpdate,
-    db: Session = Depends(get_db),
-    current_owner: User = Depends(get_current_owner)
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    current_owner: dict = Depends(get_current_owner)
 ):
     """Update a property (owners only)"""
-    property = db.query(Property).filter(
-        and_(
-            Property.id == property_id,
-            Property.owner_id == current_owner.id
+    try:
+        prop_id = ObjectId(property_id)
+        owner_id = ObjectId(current_owner["id"])
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ID format"
         )
-    ).first()
     
-    if not property:
+    # Find property and verify ownership
+    property_doc = await db[PROPERTY_COLLECTION].find_one({
+        "_id": prop_id,
+        "owner_id": owner_id
+    })
+    
+    if not property_doc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Property not found or you don't have permission to update it"
         )
     
-    # Update fields if provided
+    # Update fields
     update_data = property_data.dict(exclude_unset=True)
-    for field, value in update_data.items():
-        setattr(property, field, value)
+    updated_doc = update_property_document(property_doc, update_data)
     
-    db.commit()
-    db.refresh(property)
-    
-    return PropertyResponse(
-        id=property.id,
-        owner_id=property.owner_id,
-        name=property.name,
-        type=property.type,
-        location=property.location,
-        description=property.description,
-        price=property.price,
-        bedrooms=property.bedrooms,
-        bathrooms=property.bathrooms,
-        max_guests=property.max_guests,
-        photos=property.photos or [],
-        amenities=property.amenities or [],
-        availability=property.availability or {},
-        rating=property.rating,
-        total_reviews=property.total_reviews,
-        created_at=property.created_at,
-        updated_at=property.updated_at
+    # Update in MongoDB
+    await db[PROPERTY_COLLECTION].update_one(
+        {"_id": prop_id},
+        {"$set": updated_doc}
     )
+    
+    # Fetch updated property
+    updated_property = await db[PROPERTY_COLLECTION].find_one({"_id": prop_id})
+    prop_dict = property_to_dict(updated_property)
+    
+    return PropertyResponse(**prop_dict)
 
 @router.delete("/{property_id}")
 async def delete_property(
-    property_id: int,
-    db: Session = Depends(get_db),
-    current_owner: User = Depends(get_current_owner)
+    property_id: str,
+    db: AsyncIOMotorDatabase = Depends(get_db),
+    current_owner: dict = Depends(get_current_owner)
 ):
     """Delete a property (owners only)"""
-    property = db.query(Property).filter(
-        and_(
-            Property.id == property_id,
-            Property.owner_id == current_owner.id
+    try:
+        prop_id = ObjectId(property_id)
+        owner_id = ObjectId(current_owner["id"])
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid ID format"
         )
-    ).first()
     
-    if not property:
+    # Find and delete property (verify ownership)
+    result = await db[PROPERTY_COLLECTION].delete_one({
+        "_id": prop_id,
+        "owner_id": owner_id
+    })
+    
+    if result.deleted_count == 0:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Property not found or you don't have permission to delete it"
         )
     
-    db.delete(property)
-    db.commit()
+    # Also delete related favorites
+    await db["favorites"].delete_many({"property_id": prop_id})
     
     return {"message": "Property deleted successfully"}
