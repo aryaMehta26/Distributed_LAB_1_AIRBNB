@@ -9,17 +9,14 @@ import os
 from app.config import settings
 
 # Import database
-from app.database import engine, Base
-
-# Import all models to ensure they're registered with SQLAlchemy
-from app.models import User, Property, Booking, Favorite
+from app.database import get_mongodb_client, ping_database, close_mongodb_connection
 
 # Import routers
 from app.api import auth, properties, bookings, users, favorites, uploads
 from app.agent import concierge
 
-# Create all database tables
-Base.metadata.create_all(bind=engine)
+# Initialize MongoDB connection
+# Connection will be established on first use via get_db()
 
 # Create FastAPI app
 app = FastAPI(
@@ -68,10 +65,16 @@ async def root():
 # Health check endpoint
 @app.get("/health")
 async def health_check():
+    is_connected = await ping_database()
     return {
-        "status": "healthy",
-        "database": "connected"
+        "status": "healthy" if is_connected else "unhealthy",
+        "database": "connected" if is_connected else "disconnected"
     }
+
+# Shutdown event
+@app.on_event("shutdown")
+async def shutdown_event():
+    await close_mongodb_connection()
 
 # Global exception handler
 @app.exception_handler(Exception)
