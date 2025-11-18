@@ -1,0 +1,48 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-create-topics
+  namespace: lab1-airbnb
+spec:
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: kafka-topics
+        image: confluentinc/cp-kafka:7.5.0
+        command:
+        - sh
+        - -c
+        - |
+          echo "Waiting for Kafka to be ready..."
+          until kafka-broker-api-versions --bootstrap-server kafka:9092; do
+            echo "Waiting for Kafka..."
+            sleep 5
+          done
+          
+          echo "Creating Kafka topics..."
+          
+          # Create bookings topic
+          kafka-topics --create --if-not-exists \
+            --bootstrap-server kafka:9092 \
+            --topic bookings \
+            --partitions 3 \
+            --replication-factor 1
+          
+          # Create booking-confirmed topic
+          kafka-topics --create --if-not-exists \
+            --bootstrap-server kafka:9092 \
+            --topic booking-confirmed \
+            --partitions 3 \
+            --replication-factor 1
+          
+          # Create booking-failed topic
+          kafka-topics --create --if-not-exists \
+            --bootstrap-server kafka:9092 \
+            --topic booking-failed \
+            --partitions 3 \
+            --replication-factor 1
+          
+          echo "Topics created successfully!"
+          kafka-topics --list --bootstrap-server kafka:9092
+

@@ -1,0 +1,17 @@
+node_modules
+venv
+__pycache__
+*.pyc
+.env
+.env.local
+.git
+.gitignore
+*.md
+*.txt
+*.sh
+k8s
+server_old
+docs
+*.pdf
+LICENSE
+

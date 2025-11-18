@@ -6,6 +6,11 @@ export default function ProfileMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
   const { user, logout } = useAuth();
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return null;
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -39,11 +44,19 @@ export default function ProfileMenu() {
         aria-label="Profile menu"
         aria-expanded={isOpen}
       >
-        <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
-          <span className="text-xs font-medium">
-            {user ? user.name?.charAt(0) : "?"}
-          </span>
-        </div>
+        {user?.avatar_url ? (
+          <img
+            src={resolveImageUrl(user.avatar_url)}
+            alt="Avatar"
+            className="w-6 h-6 rounded-full object-cover"
+          />
+        ) : (
+          <div className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center">
+            <span className="text-xs font-medium">
+              {user ? user.name?.charAt(0) : "?"}
+            </span>
+          </div>
+        )}
       </button>
 
       {isOpen && (
@@ -74,6 +87,37 @@ export default function ProfileMenu() {
                   onClick={() => setIsOpen(false)}
                 >
                   Dashboard
+                </Link>
+              )}
+              
+              {/* Traveler-specific links */}
+              {user && user.role === "TRAVELER" && (
+                <>
+                  <Link
+                    to="/traveler/favorites"
+                    className="block px-4 py-2 hover:bg-gray-50 text-sm font-medium text-gray-900"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Favorites
+                  </Link>
+                  <Link
+                    to="/traveler/history"
+                    className="block px-4 py-2 hover:bg-gray-50 text-sm font-medium text-gray-900"
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Travel History
+                  </Link>
+                </>
+              )}
+              
+              {/* Owner-specific links */}
+              {user && user.role === "OWNER" && (
+                <Link
+                  to="/owner/properties"
+                  className="block px-4 py-2 hover:bg-gray-50 text-sm font-medium text-gray-900"
+                  onClick={() => setIsOpen(false)}
+                >
+                  My Properties
                 </Link>
               )}
               

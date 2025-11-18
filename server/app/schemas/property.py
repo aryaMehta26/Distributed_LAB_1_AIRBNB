@@ -15,7 +15,8 @@ class PropertyBase(BaseModel):
 class PropertyCreate(PropertyBase):
     photos: Optional[List[str]] = []
     amenities: Optional[List[str]] = []
-    availability: Optional[Dict[str, Any]] = {}
+    # Accept either an object or an array for availability (frontend may send [])
+    availability: Optional[Any] = {}
 
 class PropertyUpdate(BaseModel):
     name: Optional[str] = None
@@ -28,14 +29,16 @@ class PropertyUpdate(BaseModel):
     max_guests: Optional[int] = Field(None, ge=1)
     photos: Optional[List[str]] = None
     amenities: Optional[List[str]] = None
-    availability: Optional[Dict[str, Any]] = None
+    # Accept any JSON shape for updates
+    availability: Optional[Any] = None
 
 class PropertyResponse(PropertyBase):
     id: str  # MongoDB ObjectId as string
     owner_id: str  # MongoDB ObjectId as string
     photos: List[str] = []
     amenities: List[str] = []
-    availability: Dict[str, Any] = {}
+    # Response should handle either object or array stored in DB
+    availability: Any = {}
     rating: float = 0
     total_reviews: int = 0
     created_at: datetime

@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { uploadImage } from '../../lib/upload';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../app/auth';
 
 const countries = [
   { code: 'US', name: 'United States' },
@@ -46,6 +48,12 @@ export default function OwnerProfile() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const queryClient = useQueryClient();
+  const { user, setUser } = useAuth();
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTLe26A6Xzwon34hjO0OqyJDH13rQdkKQAwdg&s";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
 
   // Fetch profile data
   const { data: profile, isLoading, error } = useQuery({
@@ -62,8 +70,18 @@ export default function OwnerProfile() {
       const response = await api.put('/api/owner/profile', profileData);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
       queryClient.invalidateQueries(['owner-profile']);
+      try {
+        // Fetch fresh profile and sync to auth context + localStorage
+        const refreshed = await api.get('/api/owner/profile');
+        const profile = refreshed.data;
+        const updatedUser = { ...(user || {}), name: profile?.name, avatar_url: profile?.avatar_url };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+      } catch (e) {
+        // noop
+      }
       toast.success('Profile updated successfully!');
       setIsEditing(false);
     },
@@ -84,10 +102,10 @@ export default function OwnerProfile() {
   };
 
   // Handle form submission
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const formData = new FormData(event.target);
-    
+
     const profileData = {
       name: formData.get('name'),
       phone: formData.get('phone'),
@@ -98,6 +116,16 @@ export default function OwnerProfile() {
       location: formData.get('location'),
       contact_info: formData.get('contact_info')
     };
+
+    // If a new avatar file is selected, upload it first
+    try {
+      if (selectedFile) {
+        const { url } = await uploadImage(selectedFile);
+        if (url) profileData.avatar_url = url;
+      }
+    } catch (e) {
+      console.warn('Avatar upload failed, saving other profile fields', e);
+    }
 
     // Remove empty values
     Object.keys(profileData).forEach(key => {
@@ -131,7 +159,7 @@ export default function OwnerProfile() {
                 <div className="flex flex-col items-center">
                   <div className="relative mb-4">
                     <img
-                      src={previewUrl || profile?.avatar_url || "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTLe26A6Xzwon34hjO0OqyJDH13rQdkKQAwdg&s"}
+                      src={previewUrl || resolveImageUrl(profile?.avatar_url)}
                       alt="Profile"
                       className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-lg"
                     />

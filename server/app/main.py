@@ -52,6 +52,30 @@ app.include_router(favorites.router)
 app.include_router(uploads.router)
 app.include_router(concierge.router)
 
+# Start Kafka consumer on startup
+@app.on_event("startup")
+async def startup_event():
+    """Start Kafka consumer for async booking processing"""
+    try:
+        from app.utils.kafka_consumer import get_booking_consumer
+        consumer = get_booking_consumer()
+        consumer.start()
+        print("✅ Kafka consumer started")
+    except Exception as e:
+        print(f"⚠️  Failed to start Kafka consumer: {e}")
+        print("   Continuing without Kafka (events will be logged but not processed)")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    """Stop Kafka consumer on shutdown"""
+    try:
+        from app.utils.kafka_consumer import get_booking_consumer
+        consumer = get_booking_consumer()
+        consumer.stop()
+        print("✅ Kafka consumer stopped")
+    except Exception as e:
+        print(f"⚠️  Error stopping Kafka consumer: {e}")
+
 # Root endpoint
 @app.get("/")
 async def root():

@@ -38,9 +38,12 @@ export default function AgentDrawer({ isOpen, onClose }) {
 
   // State for AI concierge data
   const [conciergeData, setConciergeData] = useState(null);
+  const [planData, setPlanData] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
-  const hasLoadedInitial = useRef(false);
+  const [currentLocation, setCurrentLocation] = useState(null);
+  // Short-term chat memory stored in UI only
+  const [messages, setMessages] = useState([]); // [{ role: 'user'|'assistant', content: string }]
 
   // Chat mutation
   const chatMutation = useMutation({
@@ -60,7 +63,8 @@ export default function AgentDrawer({ isOpen, onClose }) {
         
         const response = await aiApi.post('/agent/concierge/chat', {
           message: message,
-          context: context
+          context: context,
+          chat_history: messages.slice(-6)
         });
         return response.data;
       } catch (err) {
@@ -72,43 +76,54 @@ export default function AgentDrawer({ isOpen, onClose }) {
       }
     },
     onSuccess: (data) => {
+      if (data?.message) {
+        setMessages((prev) => [...prev, { role: 'assistant', content: data.message }]);
+      }
       setConciergeData(data);
+      
+      // Extract location from response message for future context
+      if (data.message && data.message.includes('in ')) {
+        const locationMatch = data.message.match(/in ([^.]*)/);
+        if (locationMatch) {
+          setCurrentLocation(locationMatch[1].trim());
+        }
+      }
     },
     onError: (error) => {
       setError(error);
     }
   });
 
-  // Load initial itinerary when drawer opens
-  const loadInitialItinerary = useCallback(() => {
-    if (!hasLoadedInitial.current) {
-      hasLoadedInitial.current = true;
-      chatMutation.mutate({
-        message: "Create a detailed itinerary",
-        context: {
-          // Let the backend determine location from user context
-          start_date: "2024-10-01",
-          end_date: "2024-10-15",
-          party_size: 4,
-          party_type: "family",
-          dietary_restrictions: ["vegetarian"],
-          budget: "medium",
-          interests: ["culture", "food", "outdoor"]
-        }
-      });
-    }
-  }, [chatMutation]);
-
-  useEffect(() => {
-    if (isOpen) {
-      loadInitialItinerary();
-    } else {
-      // Reset when drawer closes
-      hasLoadedInitial.current = false;
-      setConciergeData(null);
+  // Advanced recommendations (itinerary + restaurants + events + packing)
+  const advancedMutation = useMutation({
+    mutationFn: async (payload) => {
+      setIsLoading(true);
       setError(null);
+      try {
+        const response = await aiApi.post('/agent/concierge/advanced', payload);
+        return response.data;
+      } catch (err) {
+        setError(err);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    onSuccess: (data) => {
+      setPlanData(data);
+    },
+    onError: (error) => setError(error)
+  });
+
+  // Reset when drawer closes
+  useEffect(() => {
+    if (!isOpen) {
+      setConciergeData(null);
+      setPlanData(null);
+      setError(null);
+      setMessages([]);
     }
-  }, [isOpen, loadInitialItinerary]);
+  }, [isOpen]);
 
   const handleSendMessage = async () => {
     if (!userQuery.trim()) {
@@ -116,17 +131,32 @@ export default function AgentDrawer({ isOpen, onClose }) {
     }
     
     try {
-      const result = await chatMutation.mutateAsync({
-        message: userQuery,
+      const msg = userQuery.trim();
+      const lower = msg.toLowerCase();
+
+      const wantsStructured = [
+        'itinerary','plan','schedule','day by day','restaurants','restaurant','food',
+        'activities','attractions','events','packing','checklist','weather'
+      ].some(k => lower.includes(k));
+
+      if (wantsStructured) {
+        await advancedMutation.mutateAsync({
+          booking_context: bookingContext,
+          preferences: preferences,
+          include_weather: true,
+          include_events: true
+        });
+      }
+
+      // Push user message into memory before sending
+      setMessages((prev) => [...prev, { role: 'user', content: msg }]);
+
+      await chatMutation.mutateAsync({
+        message: msg,
         context: {
-          // Let the backend determine location from user context
-          start_date: "2024-10-01",
-          end_date: "2024-10-15",
-          party_size: 4,
-          party_type: "family",
-          dietary_restrictions: ["vegetarian"],
-          budget: "medium",
-          interests: ["culture", "food", "outdoor"]
+          bookingContext,
+          preferences,
+          location: currentLocation || bookingContext.location
         }
       });
       setUserQuery('');
@@ -136,6 +166,13 @@ export default function AgentDrawer({ isOpen, onClose }) {
   };
 
   const handleKeyPress = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
+    }
+  };
+
+  const handleKeyDown = (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSendMessage();
@@ -180,7 +217,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
               <div className="flex items-center justify-center h-64">
                 <div className="text-center">
                   <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-500 mx-auto mb-4"></div>
-                  <p className="text-gray-600">Creating your personalized itinerary...</p>
+                  <p className="text-gray-600">Thinking...</p>
                 </div>
               </div>
             ) : error ? (
@@ -197,9 +234,23 @@ export default function AgentDrawer({ isOpen, onClose }) {
                   </pre>
                 )}
               </div>
-            ) : conciergeData ? (
+            ) : (
               <div className="p-6 space-y-6">
-                {/* Chat Response */}
+                {/* Chat transcript */}
+                {messages?.length ? (
+                  <div className="space-y-2">
+                    {messages.map((m, i) => (
+                      <div key={i} className={m.role === 'user' ? 'text-right' : 'text-left'}>
+                        <div className={`inline-block px-3 py-2 rounded-lg text-sm ${m.role === 'user' ? 'bg-red-50 text-gray-900' : 'bg-gray-100 text-gray-800'}`}>
+                          {m.content}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {/* Assistant formatted response (itinerary-style) */}
+                {conciergeData ? (
                 <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
                   <h3 className="font-semibold text-gray-900 mb-2">Your Personalized Itinerary</h3>
                   <div className="text-gray-700 text-sm whitespace-pre-line">
@@ -216,10 +267,66 @@ export default function AgentDrawer({ isOpen, onClose }) {
                     </div>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-64">
-                <p className="text-gray-500">Loading...</p>
+                ) : null}
+
+                {/* Structured Sections: Restaurants, Activities, Events */}
+                {planData && (
+                  <div className="space-y-6">
+                    {/* Restaurants */}
+                    <section>
+                      <div className="flex items-center gap-2 mb-2">
+                        <Utensils className="w-4 h-4 text-red-500" />
+                        <h4 className="text-sm font-semibold text-gray-900">Restaurant recommendations</h4>
+                      </div>
+                      <div className="space-y-2">
+                        {(planData.restaurant_recommendations || []).slice(0,5).map((r, idx) => (
+                          <div key={idx} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                            <div>
+                              <p className="text-sm font-medium text-gray-900">{r.name}</p>
+                              <p className="text-xs text-gray-600">{r.cuisine_type} • {r.price_range} • {r.rating?.toFixed?.(1) || r.rating}/5</p>
+                              <p className="text-xs text-gray-500">{r.address}</p>
+                            </div>
+                            {r.booking_url && (
+                              <a href={r.booking_url} target="_blank" rel="noreferrer" className="text-xs text-red-600 hover:underline">Book</a>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+
+                    {/* Activities */}
+                    <section>
+                      <div className="flex items-center gap-2 mb-2">
+                        <Camera className="w-4 h-4 text-red-500" />
+                        <h4 className="text-sm font-semibold text-gray-900">Top activities & attractions</h4>
+                      </div>
+                      <div className="space-y-2">
+                        {(planData.activity_cards || []).slice(0,6).map((a, idx) => (
+                          <ActivityCard key={idx} activity={a} />
+                        ))}
+                      </div>
+                    </section>
+
+                    {/* Events */}
+                    {planData.local_events?.length ? (
+                      <section>
+                        <div className="flex items-center gap-2 mb-2">
+                          <Calendar className="w-4 h-4 text-red-500" />
+                          <h4 className="text-sm font-semibold text-gray-900">Local events</h4>
+                        </div>
+                        <div className="space-y-2">
+                          {planData.local_events.slice(0,4).map((e, idx) => (
+                            <div key={idx} className="p-2 bg-gray-50 rounded-lg">
+                              <p className="text-sm font-medium text-gray-900">{e.name}</p>
+                              <p className="text-xs text-gray-600">{e.date} • {e.time} • {e.location}</p>
+                              {e.description && <p className="text-xs text-gray-500 mt-1">{e.description}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    ) : null}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -232,6 +339,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
                 value={userQuery}
                 onChange={(e) => setUserQuery(e.target.value)}
                 onKeyPress={handleKeyPress}
+                    onKeyDown={handleKeyDown}
                 placeholder="Ask me anything about your trip..."
                 className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
               />

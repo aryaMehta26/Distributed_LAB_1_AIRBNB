@@ -21,7 +21,7 @@ import { AuthProvider } from "./app/auth";
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <RouterProvider router={router} />
-          <Toaster richColors position="top-right" />
+          <Toaster richColors position="top-center" offset={80} />
         </AuthProvider>
       </QueryClientProvider>
     </React.StrictMode>

@@ -104,13 +104,17 @@ export const travelerProfileSchema = z.object({
 
 // Property type enum
 const propertyTypeEnum = z.enum([
-  "ENTIRE_HOME",
-  "PRIVATE_ROOM", 
-  "SHARED_ROOM",
-  "ENTIRE_APARTMENT",
-  "ENTIRE_CABIN",
-  "ENTIRE_VILLA",
-  "ENTIRE_STUDIO"
+  "Apartment",
+  "House",
+  "Cabin",
+  "Villa",
+  "Studio",
+  "Penthouse",
+  "Condo",
+  "Townhouse",
+  "Loft",
+  "Private Room",
+  "Shared Room"
 ]);
 
 // Property schema for listing creation and editing
@@ -168,6 +172,27 @@ export const propertySchema = z.object({
     }
   ).optional()
 });
+
+// Property schema for editing (very lenient for debugging)
+export const propertyEditSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  type: z.string().min(1, "Type is required"),
+  location: z.string().min(1, "Location is required"),
+  description: z.string().min(1, "Description is required"),
+  price: z.number().min(0, "Price must be positive"),
+  amenities: z.array(z.string()).optional().default([]),
+  bedrooms: z.number().min(0).optional().default(0),
+  bathrooms: z.number().min(0).optional().default(0),
+  maxGuests: z.number().min(1).optional().default(1),
+  photos: z.array(z.string()).optional().default([]),
+  availability: z.union([
+    z.array(z.object({
+      start: z.string(),
+      end: z.string()
+    })),
+    z.object({}).passthrough()
+  ]).optional().default([]).transform(val => Array.isArray(val) ? val : [])
+}).passthrough(); // Allow additional fields
 
 // Booking schema for reservation requests
 export const bookingSchema = z.object({

@@ -1,119 +1,28 @@
 import { Link } from "react-router-dom";
 import ScrollRail from "../components/Carousel/ScrollRail";
 import PropertyCard from "../components/Property/PropertyCard";
-import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "../lib/api";
 
 export default function Home(){
-  const [favorites, setFavorites] = useState(new Set());
-
-  // Mock data for different sections
-  const popularHomes = [
-    { 
-      id: 1, 
-      name: "Sunny Cottage", 
-      location: "Los Angeles, CA", 
-      price: 180, 
-      image: "https://picsum.photos/seed/la1/400/300",
-      type: "Entire home",
-      rating: 4.8
-    },
-    { 
-      id: 2, 
-      name: "Downtown Loft", 
-      location: "Los Angeles, CA", 
-      price: 240, 
-      image: "https://picsum.photos/seed/la2/400/300",
-      type: "Entire apartment",
-      rating: 4.9
-    },
-    { 
-      id: 3, 
-      name: "Beach Bungalow", 
-      location: "Los Angeles, CA", 
-      price: 210, 
-      image: "https://picsum.photos/seed/la3/400/300",
-      type: "Entire home",
-      rating: 4.7
-    },
-    { 
-      id: 4, 
-      name: "Modern Studio", 
-      location: "Los Angeles, CA", 
-      price: 150, 
-      image: "https://picsum.photos/seed/la4/400/300",
-      type: "Entire studio",
-      rating: 4.6
-    },
-    { 
-      id: 5, 
-      name: "Hillside Villa", 
-      location: "Los Angeles, CA", 
-      price: 350, 
-      image: "https://picsum.photos/seed/la5/400/300",
-      type: "Entire villa",
-      rating: 4.9
-    }
-  ];
-
-  const availableNextMonth = [
-    { 
-      id: 6, 
-      name: "Ocean View Condo", 
-      location: "San Diego, CA", 
-      price: 220, 
-      image: "https://picsum.photos/seed/sd1/400/300",
-      type: "Entire condo",
-      rating: 4.8
-    },
-    { 
-      id: 7, 
-      name: "Gaslamp District Loft", 
-      location: "San Diego, CA", 
-      price: 190, 
-      image: "https://picsum.photos/seed/sd2/400/300",
-      type: "Entire loft",
-      rating: 4.7
-    },
-    { 
-      id: 8, 
-      name: "Balboa Park House", 
-      location: "San Diego, CA", 
-      price: 280, 
-      image: "https://picsum.photos/seed/sd3/400/300",
-      type: "Entire house",
-      rating: 4.9
-    },
-    { 
-      id: 9, 
-      name: "Mission Beach Bungalow", 
-      location: "San Diego, CA", 
-      price: 250, 
-      image: "https://picsum.photos/seed/sd4/400/300",
-      type: "Entire bungalow",
-      rating: 4.8
-    },
-    { 
-      id: 10, 
-      name: "La Jolla Penthouse", 
-      location: "San Diego, CA", 
-      price: 450, 
-      image: "https://picsum.photos/seed/sd5/400/300",
-      type: "Entire penthouse",
-      rating: 5.0
-    }
-  ];
-
-  const handleToggleFavorite = (propertyId, isFavorite) => {
-    setFavorites(prev => {
-      const newFavorites = new Set(prev);
-      if (isFavorite) {
-        newFavorites.add(propertyId);
-      } else {
-        newFavorites.delete(propertyId);
-      }
-      return newFavorites;
-    });
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://picsum.photos/seed/property/400/300";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
+
+  // Fetch real data from API
+  const { data: propertiesData, isLoading } = useQuery({
+    queryKey: ['home-properties'],
+    queryFn: async () => {
+      const response = await api.get('/api/properties/search');
+      return response.data;
+    }
+  });
+
+  // Use real data or fallback to empty arrays
+  const popularHomes = propertiesData?.items?.slice(0, 5) || [];
+  const availableNextMonth = propertiesData?.items?.slice(0, 5) || [];
 
   return (
     <div className="min-h-screen bg-white">
@@ -145,23 +54,29 @@ export default function Home(){
 
       {/* Section Rails */}
       <div className="py-8">
-        <ScrollRail title="Popular homes in Los Angeles">
+        <ScrollRail title="Popular homes">
           {popularHomes.map(property => (
             <div key={property.id} className="flex-shrink-0 w-80" style={{ scrollSnapAlign: "start" }}>
               <PropertyCard
-                property={property}
-                onToggleFavorite={handleToggleFavorite}
+                property={{
+                  ...property,
+                  image: resolveImageUrl(property.photos?.[0]) || property.image || "https://picsum.photos/seed/property/800/400",
+                  type: property.type || "Entire home"
+                }}
               />
             </div>
           ))}
         </ScrollRail>
 
-        <ScrollRail title="Available next month in San Diego">
+        <ScrollRail title="Available properties">
           {availableNextMonth.map(property => (
             <div key={property.id} className="flex-shrink-0 w-80" style={{ scrollSnapAlign: "start" }}>
               <PropertyCard
-                property={property}
-                onToggleFavorite={handleToggleFavorite}
+                property={{
+                  ...property,
+                  image: resolveImageUrl(property.photos?.[0]) || property.image || "https://picsum.photos/seed/property/800/400",
+                  type: property.type || "Entire home"
+                }}
               />
             </div>
           ))}

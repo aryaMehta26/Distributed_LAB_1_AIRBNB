@@ -31,3 +31,6 @@ python-multipart==0.0.6
 # Development tools
 pytest==7.4.3
 httpx==0.25.2
+
+# Kafka
+kafka-python==2.0.2

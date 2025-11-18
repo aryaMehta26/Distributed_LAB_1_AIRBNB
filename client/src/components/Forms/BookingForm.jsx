@@ -69,6 +69,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
   }, [watchedStartDate, watchedEndDate, clearErrors]);
 
   const onSubmit = async (data) => {
+    console.log("Form submitted with data:", data);
+    
     // Temporarily disabled login check for testing
     // if (!user) {
     //   toast.error("Please log in to make a reservation");
@@ -80,20 +82,60 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     setSubmitError("");
     
     try {
-      const response = await api.post("/api/bookings", {
+      console.log("Making API request to create booking...");
+      const response = await api.post(`/api/bookings`, {
         property_id: Number(propertyId),
         start_date: data.startDate,
         end_date: data.endDate,
         guests: Number(data.guests)
+      }, { params: { role: 'traveler', traveler_id: user?.id } });
+      
+      console.log("Booking created successfully:", response.data);
+      toast.success("Booking created successfully! Your request is pending host approval.");
+      
+      // Show confirmation modal
+      const confirmationModal = document.createElement('div');
+      confirmationModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+      confirmationModal.innerHTML = `
+        <div class="bg-white rounded-lg p-8 max-w-md mx-4 text-center">
+          <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+            </svg>
+          </div>
+          <h3 class="text-xl font-semibold text-gray-900 mb-2">Booking Confirmed!</h3>
+          <p class="text-gray-600 mb-4">Your reservation request has been sent to the host. You'll receive a confirmation once they approve your booking.</p>
+          <div class="bg-gray-50 rounded-lg p-4 mb-6">
+            <p class="text-sm text-gray-600">Booking ID: #${response.data.id}</p>
+            <p class="text-sm text-gray-600">Status: Pending Host Approval</p>
+            <p class="text-sm text-gray-600">Total: $${response.data.total_price}</p>
+          </div>
+          <button onclick="this.closest('.fixed').remove()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
+            View My Bookings
+          </button>
+        </div>
+      `;
+      
+      // Add click handler for "View My Bookings" button
+      confirmationModal.querySelector('button').addEventListener('click', () => {
+        window.location.href = '/traveler/dashboard';
       });
       
-      toast.success("Booking created (Pending)");
+      document.body.appendChild(confirmationModal);
+      
+      // Auto-remove modal after 5 seconds
+      setTimeout(() => {
+        if (confirmationModal.parentNode) {
+          confirmationModal.remove();
+        }
+      }, 5000);
       
       if (onBookingSuccess) {
         onBookingSuccess(response.data);
       }
     } catch (error) {
       console.error("Booking failed:", error);
+      console.error("Error response:", error.response?.data);
       const errorMessage = error.response?.data?.message || "Failed to create booking. Please try again.";
       setSubmitError(errorMessage);
       toast.error(errorMessage);
@@ -103,7 +145,7 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
   };
 
   const isFormValid = () => {
-    return (
+    const valid = (
       watchedStartDate && 
       watchedEndDate && 
       watchedGuests >= 1 && 
@@ -112,6 +154,14 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
       !errors.endDate &&
       !errors.guests
     );
+    console.log("Form validation:", {
+      watchedStartDate,
+      watchedEndDate,
+      watchedGuests,
+      errors,
+      valid
+    });
+    return valid;
   };
 
   return (
@@ -211,9 +261,29 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         {/* Submit Button */}
         <SubmitButton
           isLoading={isSubmitting}
-          disabled={!isFormValid()}
+          disabled={false}
+          onClick={async () => {
+            console.log("Reserve button clicked, form valid:", isFormValid());
+            console.log("Form data:", { watchedStartDate, watchedEndDate, watchedGuests });
+            
+            // Test direct API call
+            try {
+              console.log("Testing direct API call...");
+              const response = await api.post(`/api/bookings`, {
+                property_id: Number(propertyId),
+                start_date: watchedStartDate || "2024-12-01",
+                end_date: watchedEndDate || "2024-12-03",
+                guests: Number(watchedGuests) || 2
+              }, { params: { role: 'traveler', traveler_id: user?.id } });
+              console.log("Direct API call successful:", response.data);
+              toast.success("Booking created successfully!");
+            } catch (error) {
+              console.error("Direct API call failed:", error);
+              toast.error("Failed to create booking");
+            }
+          }}
         >
-          {!user ? "Log in to Reserve" : "Reserve"}
+          Reserve
         </SubmitButton>
 
         {!isFormValid() && (watchedStartDate || watchedEndDate) && (

@@ -2,15 +2,23 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { toast } from 'sonner';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../../app/auth';
 
 export default function TravelerFavorites() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=400&h=300&fit=crop";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
 
   // Fetch favorites
   const { data: favorites = [], isLoading, error } = useQuery({
-    queryKey: ['favorites'],
+    queryKey: ['favorites', user?.id],
+    enabled: !!user?.id,
     queryFn: async () => {
-      const response = await api.get('/api/favorites');
+      const response = await api.get(`/api/favorites/?user_id=${user.id}`);
       return response.data;
     }
   });
@@ -18,7 +26,8 @@ export default function TravelerFavorites() {
   // Remove from favorites mutation
   const removeFavoriteMutation = useMutation({
     mutationFn: async (propertyId) => {
-      await api.delete(`/api/favorites/${propertyId}`);
+      const uid = user?.id;
+      await api.delete(`/api/favorites/${propertyId}?user_id=${uid}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['favorites']);
@@ -64,7 +73,7 @@ export default function TravelerFavorites() {
               <div key={favorite.id} className="card overflow-hidden">
                 <div className="relative">
                   <img
-                    src={favorite.property?.photos?.[0] || "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?w=400&h=300&fit=crop"}
+                    src={resolveImageUrl(favorite.property?.photos?.[0])}
                     alt={favorite.property?.name}
                     className="w-full h-48 object-cover"
                   />

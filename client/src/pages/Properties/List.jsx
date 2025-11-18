@@ -6,87 +6,61 @@ import PropertyCard from "../../components/Property/PropertyCard";
 
 export default function PropertyList(){
   const [params, setParams] = useState({});
-  const [favorites, setFavorites] = useState(new Set());
   
-  // Mock data for now
-  const mockData = {
-    items: [
-      { 
-        id: 1, 
-        name: "Sunny Cottage", 
-        location: "San Jose, CA", 
-        price: 180, 
-        image: "https://picsum.photos/seed/a/800/400",
-        type: "Entire home",
-        rating: 4.8,
-        nights: 2
-      },
-      { 
-        id: 2, 
-        name: "Downtown Loft", 
-        location: "San Francisco, CA", 
-        price: 240, 
-        image: "https://picsum.photos/seed/b/800/400",
-        type: "Entire apartment",
-        rating: 4.9,
-        nights: 3
-      },
-      { 
-        id: 3, 
-        name: "Beach Bungalow", 
-        location: "Santa Cruz, CA", 
-        price: 210, 
-        image: "https://picsum.photos/seed/c/800/400",
-        type: "Entire home",
-        rating: 4.7,
-        nights: 2
-      },
-      { 
-        id: 4, 
-        name: "Mountain Cabin", 
-        location: "Lake Tahoe, CA", 
-        price: 320, 
-        image: "https://picsum.photos/seed/d/800/400",
-        type: "Entire cabin",
-        rating: 4.9,
-        nights: 4
-      },
-      { 
-        id: 5, 
-        name: "City Studio", 
-        location: "Oakland, CA", 
-        price: 150, 
-        image: "https://picsum.photos/seed/e/800/400",
-        type: "Entire studio",
-        rating: 4.6,
-        nights: 1
-      },
-      { 
-        id: 6, 
-        name: "Vineyard Villa", 
-        location: "Napa Valley, CA", 
-        price: 450, 
-        image: "https://picsum.photos/seed/f/800/400",
-        type: "Entire villa",
-        rating: 5.0,
-        nights: 3
-      }
-    ]
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://picsum.photos/seed/property/400/300";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
   
-  const data = mockData;
+  // Fetch real data from API
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['properties', params],
+    queryFn: async () => {
+      // Filter out undefined values from params
+      const cleanParams = Object.fromEntries(
+        Object.entries(params).filter(([_, value]) => value !== undefined && value !== '')
+      );
+      const response = await api.get('/api/properties/search', { params: cleanParams });
+      return response.data;
+    }
+  });
 
-  const handleToggleFavorite = (propertyId, isFavorite) => {
-    setFavorites(prev => {
-      const newFavorites = new Set(prev);
-      if (isFavorite) {
-        newFavorites.add(propertyId);
-      } else {
-        newFavorites.delete(propertyId);
-      }
-      return newFavorites;
-    });
-  };
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <SearchBar onSearch={setParams} />
+        <div className="container mx-auto px-4 pb-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="card overflow-hidden animate-pulse">
+                <div className="h-48 bg-gray-200"></div>
+                <div className="p-4 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-3/4"></div>
+                  <div className="h-3 bg-gray-200 rounded w-1/2"></div>
+                  <div className="h-4 bg-gray-200 rounded w-1/4"></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <SearchBar onSearch={setParams} />
+        <div className="container mx-auto px-4 pb-8">
+          <div className="text-center py-12">
+            <h2 className="text-2xl font-semibold text-gray-900 mb-4">Error loading properties</h2>
+            <p className="text-gray-600">{error.message}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -96,8 +70,11 @@ export default function PropertyList(){
           {data?.items?.map(property => (
             <PropertyCard
               key={property.id}
-              property={property}
-              onToggleFavorite={handleToggleFavorite}
+              property={{
+                ...property,
+                image: resolveImageUrl(property.photos?.[0]) || property.image || "https://picsum.photos/seed/property/800/400",
+                type: property.type || "Entire home"
+              }}
             />
           ))}
         </div>

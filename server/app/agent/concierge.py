@@ -15,6 +15,29 @@ router = APIRouter()
 TAVILY_API_KEY = os.getenv("TAVILY_API_KEY", "tvly-demo-key")
 TAVILY_BASE_URL = "https://api.tavily.com"
 
+# Ollama configuration (local LLM)
+OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1")
+
+def ollama_generate(prompt: str) -> str:
+    """Call local Ollama to generate a chat-style response."""
+    try:
+        resp = requests.post(
+            f"{OLLAMA_BASE_URL}/api/generate",
+            json={
+                "model": OLLAMA_MODEL,
+                "prompt": prompt,
+                "stream": False,
+            },
+            timeout=30,
+        )
+        if resp.status_code == 200:
+            data = resp.json()
+            return data.get("response", "")
+        return f"Sorry, I couldn't generate a response right now (status {resp.status_code})."
+    except Exception as e:
+        return f"LLM error: {str(e)}"
+
 def extract_location_from_message(message: str, context: Dict[str, Any]) -> str:
     """Extract location from user message or context"""
     message_lower = message.lower()
@@ -687,6 +710,7 @@ async def advanced_ai_concierge(request: ConciergeRequest):
 class ChatRequest(BaseModel):
     message: str
     context: Optional[Dict[str, Any]] = None
+    chat_history: Optional[List[Dict[str, str]]] = None
 
 @router.post("/agent/concierge/chat")
 async def concierge_chat(request: ChatRequest):
@@ -702,6 +726,11 @@ async def concierge_chat(request: ChatRequest):
         if any(keyword in message for keyword in ["itinerary", "plan", "schedule", "day by day", "detailed"]):
             # Extract location from user message or context
             location = extract_location_from_message(request.message, context)
+            
+            # If no location found in current message, try to get from previous context
+            if location == "San Francisco, CA" and "location" in context:
+                location = context["location"]
+            
             dates = context.get("start_date", "2024-01-15") + " to " + context.get("end_date", "2024-01-17")
             party_type = context.get("party_type", "family")
             preferences = context.get("preferences", {})
@@ -772,15 +801,45 @@ async def concierge_chat(request: ChatRequest):
                 "context": request.context
             }
         else:
-            # Generic response for other queries
+            # Free-form chat using local Ollama
             location = extract_location_from_message(request.message, context)
+            bc = context.get("bookingContext") or {}
+            prefs = context.get("preferences") or {}
+
+            # Build short-term memory from recent turns
+            history = request.chat_history or []
+            # Keep last 6 turns max
+            history = history[-6:]
+            history_text = "\n".join([
+                f"User: {h.get('content','')}" if h.get('role') == 'user' else f"Assistant: {h.get('content','')}"
+                for h in history if h.get('content')
+            ])
+
+            system_instructions = (
+                "You are an expert travel concierge. Answer conversationally and concisely. "
+                "If user asks for food, propose 3-5 restaurant styles with reasons. "
+                "If they ask what to do, suggest 3-6 activities. "
+                "If they ask general questions, be helpful. Avoid hallucinating addresses."
+            )
+
+            framed_prompt = (
+                f"{system_instructions}\n\n"
+                f"Conversation so far (most recent first):\n{history_text}\n\n"
+                f"Current user message: {request.message}\n\n"
+                f"Context: location={location}, dates={bc.get('dates')}, party_type={bc.get('party_type')}\n"
+                f"Preferences: budget={prefs.get('budget')}, interests={prefs.get('interests')}, "
+                f"dietary_filters={prefs.get('dietary_filters')}\n\n"
+                "Respond in bullet points when listing options."
+            )
+
+            generated = ollama_generate(framed_prompt)
             response = {
-                "message": f"I understand you're asking: '{request.message}'. Based on your preferences, I recommend checking out local attractions and restaurants in {location}. Would you like me to create a detailed itinerary for your stay?",
+                "message": generated,
                 "suggestions": [
                     "Create a day-by-day itinerary",
-                    "Find restaurants matching your dietary needs", 
-                    "Get weather-based packing suggestions",
-                    "Discover local events during your stay"
+                    "Show top activities",
+                    "Find restaurants",
+                    "See local events"
                 ],
                 "context": request.context
             }

@@ -9,10 +9,12 @@ import TravelerDashboard from "../pages/Traveler/Dashboard";
 import TravelerProfile from "../pages/Traveler/Profile";
 import TravelerFavorites from "../pages/Traveler/Favorites";
 import TravelerTrips from "../pages/Traveler/Trips";
+import TravelerHistory from "../pages/Traveler/History";
 
 import OwnerDashboard from "../pages/Owner/Dashboard";
 import OwnerProfile from "../pages/Owner/Profile";
 import OwnerProperties from "../pages/Owner/Properties";
+import OwnerFavorites from "../pages/Owner/Favorites";
 import AddProperty from "../pages/Owner/AddProperty";
 import OwnerEditProperty from "../pages/Owner/EditProperty";
 
@@ -54,6 +56,9 @@ export const router = createBrowserRouter([
           { path: "trips", element: (
             <RequireAuth role="TRAVELER"><TravelerTrips /></RequireAuth>
           )},
+          { path: "history", element: (
+            <RequireAuth role="TRAVELER"><TravelerHistory /></RequireAuth>
+          )},
         ],
       },
       {
@@ -67,6 +72,9 @@ export const router = createBrowserRouter([
           )},
           { path: "properties", element: (
             <RequireAuth role="OWNER"><OwnerProperties /></RequireAuth>
+          )},
+          { path: "favorites", element: (
+            <RequireAuth role="OWNER"><OwnerFavorites /></RequireAuth>
           )},
           { path: "properties/new", element: (
             <RequireAuth role="OWNER"><AddProperty /></RequireAuth>

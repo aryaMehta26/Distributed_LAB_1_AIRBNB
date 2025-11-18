@@ -1,16 +1,62 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { api } from '../../lib/api';
+import { toast } from 'sonner';
+import { useAuth } from '../../app/auth';
 
-export default function PropertyCard({ property, onToggleFavorite }) {
-  const [isFavorite, setIsFavorite] = useState(false);
+export default function PropertyCard({ property }) {
   const [imageLoaded, setImageLoaded] = useState(false);
+  const queryClient = useQueryClient();
+  const { user } = useAuth();
+  
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://picsum.photos/seed/property/400/300";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
+
+  // Fetch favorites for the current user
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites', user?.id],
+    queryFn: async () => {
+      const userId = user?.id || 1; // Default to user ID 1 for development
+      const response = await api.get(`/api/favorites/?user_id=${userId}`);
+      return response.data;
+    },
+    enabled: !!user, // Only run when user is loaded
+  });
+
+  const isFavorite = favorites.some(fav => fav.property_id === property.id);
+
+  // Add/Remove from favorites mutation
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async () => {
+      const userId = user?.id || 1; // Default to user ID 1 for development
+      if (isFavorite) {
+        await api.delete(`/api/favorites/${property.id}?user_id=${userId}`);
+      } else {
+        await api.post(`/api/favorites/${property.id}?user_id=${userId}`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['favorites', user?.id]);
+      toast.success(isFavorite ? 'Removed from favorites' : 'Added to favorites');
+    },
+    onError: (error) => {
+      toast.error('Failed to update favorites');
+      console.error('Favorite error:', error);
+    }
+  });
 
   const handleFavoriteToggle = (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const newFavoriteState = !isFavorite;
-    setIsFavorite(newFavoriteState);
-    onToggleFavorite?.(property.id, newFavoriteState);
+    if (!user) {
+      toast.error("Please log in to manage favorites.");
+      return;
+    }
+    toggleFavoriteMutation.mutate();
   };
 
   const handleKeyDown = (e) => {
@@ -29,7 +75,7 @@ export default function PropertyCard({ property, onToggleFavorite }) {
         {/* Image Container */}
         <div className="relative aspect-[4/3] overflow-hidden">
           <img
-            src={property.image}
+            src={resolveImageUrl(property.image)}
             alt={property.name}
             className={`w-full h-full object-cover transition-transform duration-300 group-hover:scale-105 ${
               imageLoaded ? "opacity-100" : "opacity-0"
@@ -54,25 +100,30 @@ export default function PropertyCard({ property, onToggleFavorite }) {
           <button
             onClick={handleFavoriteToggle}
             onKeyDown={handleKeyDown}
-            className="absolute right-3 top-3 icon-btn"
+            className="absolute right-3 top-3 p-2 bg-white rounded-full shadow-lg hover:bg-gray-50 transition-colors"
             aria-label={isFavorite ? "Remove from favorites" : "Add to favorites"}
             aria-pressed={isFavorite}
+            disabled={toggleFavoriteMutation.isPending}
           >
-            <svg
-              className={`w-5 h-5 transition-colors ${
-                isFavorite ? "text-red-500 fill-current" : "text-gray-700"
-              }`}
-              fill={isFavorite ? "currentColor" : "none"}
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
-              />
-            </svg>
+            {toggleFavoriteMutation.isPending ? (
+              <div className="w-5 h-5 border-2 border-gray-300 border-t-red-500 rounded-full animate-spin"></div>
+            ) : (
+              <svg
+                className={`w-5 h-5 transition-colors ${
+                  isFavorite ? "text-red-500 fill-current" : "text-gray-700"
+                }`}
+                fill={isFavorite ? "currentColor" : "none"}
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"
+                />
+              </svg>
+            )}
           </button>
         </div>
 

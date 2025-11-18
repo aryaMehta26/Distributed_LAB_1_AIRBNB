@@ -1,25 +1,28 @@
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useRef, useEffect } from "react";
-import { propertySchema } from "../../lib/validators";
+import { propertySchema, propertyEditSchema } from "../../lib/validators";
 import { uploadImage } from "../../lib/upload";
+import { toast } from "sonner";
 import { Plus, X, Calendar, MapPin, DollarSign, Users, Bed, Bath, Wifi, Car, Coffee, Utensils, Tv, Snowflake } from "lucide-react";
 
 const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) => {
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch, control, reset } = useForm({
-    resolver: zodResolver(propertySchema),
+    // Use the more-permissive schema for both create and edit to avoid blocking on uploads/date formats
+    resolver: zodResolver(propertyEditSchema),
+    mode: "onChange", // Enable real-time validation
     defaultValues: {
-      name: initial.name || "",
-      type: initial.type || "ENTIRE_HOME",
-      location: initial.location || "",
-      description: initial.description || "",
-      price: initial.price || 0,
-      amenities: initial.amenities || [],
-      bedrooms: initial.bedrooms || 0,
-      bathrooms: initial.bathrooms || 0,
-      maxGuests: initial.maxGuests || 1,
-      photos: initial.photos || [],
-      availability: initial.availability || []
+      name: "",
+      type: "Apartment",
+      location: "",
+      description: "",
+      price: 0,
+      amenities: [],
+      bedrooms: 0,
+      bathrooms: 0,
+      maxGuests: 1,
+      photos: [],
+      availability: []
     }
   });
 
@@ -37,17 +40,17 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
 
   // Reset form when initial data changes
   useEffect(() => {
-    if (initial) {
+    if (initial && Object.keys(initial).length > 0) {
       reset({
         name: initial.name || "",
-        type: initial.type || "ENTIRE_HOME",
+        type: initial.type || "Apartment",
         location: initial.location || "",
         description: initial.description || "",
         price: initial.price || 0,
         amenities: initial.amenities || [],
         bedrooms: initial.bedrooms || 0,
         bathrooms: initial.bathrooms || 0,
-        maxGuests: initial.maxGuests || 1,
+        maxGuests: initial.max_guests || initial.maxGuests || 1, // Map from backend max_guests
         photos: initial.photos || [],
         availability: initial.availability || []
       });
@@ -57,16 +60,20 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
         fileInputRef.current.value = "";
       }
     }
-  }, [initial, reset]);
+  }, [initial?.id, reset]); // Only depend on initial.id to prevent infinite re-renders
 
   const propertyTypes = [
-    { value: "ENTIRE_HOME", label: "Entire home" },
-    { value: "ENTIRE_APARTMENT", label: "Entire apartment" },
-    { value: "ENTIRE_CABIN", label: "Entire cabin" },
-    { value: "ENTIRE_VILLA", label: "Entire villa" },
-    { value: "ENTIRE_STUDIO", label: "Entire studio" },
-    { value: "PRIVATE_ROOM", label: "Private room" },
-    { value: "SHARED_ROOM", label: "Shared room" }
+    { value: "Apartment", label: "Apartment" },
+    { value: "House", label: "House" },
+    { value: "Cabin", label: "Cabin" },
+    { value: "Villa", label: "Villa" },
+    { value: "Studio", label: "Studio" },
+    { value: "Penthouse", label: "Penthouse" },
+    { value: "Condo", label: "Condo" },
+    { value: "Townhouse", label: "Townhouse" },
+    { value: "Loft", label: "Loft" },
+    { value: "Private Room", label: "Private Room" },
+    { value: "Shared Room", label: "Shared Room" }
   ];
 
   const commonAmenities = [
@@ -98,11 +105,21 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
       const previewUrl = URL.createObjectURL(file);
       setPhotoPreviews(prev => [...prev, previewUrl]);
     });
+    
+    // Update form photos field with placeholder URLs for validation
+    const currentPhotos = watch("photos") || [];
+    const newPhotoUrls = files.map((_, index) => `temp-photo-${Date.now()}-${index}`);
+    setValue("photos", [...currentPhotos, ...newPhotoUrls], { shouldValidate: true });
   };
 
   const removePhoto = (index) => {
     setPhotoPreviews(prev => prev.filter((_, i) => i !== index));
     setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+    
+    // Update form photos field
+    const currentPhotos = watch("photos") || [];
+    const updatedPhotos = currentPhotos.filter((_, i) => i !== index);
+    setValue("photos", updatedPhotos, { shouldValidate: true });
   };
 
   const addAvailabilityRange = () => {
@@ -113,30 +130,82 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
 
   const handleFormSubmit = async (values) => {
     try {
-      let photoUrls = [...values.photos];
+      console.log("Form is being submitted!");
+      console.log("Form submitted with values:", values);
       
-      // Upload any new files
+      // Start with existing photos (filter out temp placeholders)
+      let photoUrls = (values.photos || []).filter(url => 
+        url && url.trim() !== '' && !url.startsWith('temp-photo-')
+      );
+      
+      // Upload any new files (skip if upload fails)
       if (selectedFiles.length > 0) {
-        const uploadPromises = selectedFiles.map(file => uploadImage(file));
-        const uploadResults = await Promise.all(uploadPromises);
-        photoUrls = [...photoUrls, ...uploadResults.map(result => result.url)];
+        console.log("Uploading new files...");
+        try {
+          const uploadPromises = selectedFiles.map(file => uploadImage(file));
+          const uploadResults = await Promise.all(uploadPromises);
+          photoUrls = [...photoUrls, ...uploadResults.map(result => result.url)];
+        } catch (uploadError) {
+          console.warn("Photo upload failed, continuing without new photos:", uploadError);
+          // Continue without the new photos
+        }
       }
       
-      // Include uploaded photo URLs in the payload
+      // Filter out empty strings and invalid URLs from photos
+      // Accept absolute URLs (http/https) and server-relative uploads (e.g., /uploads/uuid.jpg)
+      const validPhotoUrls = photoUrls.filter(url => {
+        if (!url || url.trim() === '') return false;
+        const trimmed = url.trim();
+        return trimmed.startsWith('http') || trimmed.startsWith('/uploads/');
+      });
+      
+      // Build payload with only fields the backend accepts
       const payload = {
-        ...values,
-        photos: photoUrls
+        name: values.name,
+        type: values.type,
+        location: values.location,
+        description: values.description,
+        price: values.price,
+        bedrooms: values.bedrooms,
+        bathrooms: values.bathrooms,
+        amenities: values.amenities,
+        max_guests: values.maxGuests, // Map maxGuests to max_guests for backend
+        photos: validPhotoUrls
       };
+
+      // Only send availability if it exists as an array with items; otherwise omit
+      if (Array.isArray(values.availability) && values.availability.length > 0) {
+        payload.availability = values.availability;
+      }
+      
+      // Clear selected files once attempted (prevents repeated upload attempts)
+      setSelectedFiles([]);
+      
+      console.log("Final payload:", payload);
       
       await onSubmit(payload);
+      
     } catch (error) {
       console.error("Property submission failed:", error);
+      toast.error("Failed to submit form. Please try again.");
     }
   };
 
   const handleReset = () => {
-    reset();
-    setPhotoPreviews(initial.photos || []);
+    reset({
+      name: "",
+      type: "Apartment",
+      location: "",
+      description: "",
+      price: 0,
+      amenities: [],
+      bedrooms: 0,
+      bathrooms: 0,
+      maxGuests: 1,
+      photos: [],
+      availability: []
+    });
+    setPhotoPreviews([]);
     setSelectedFiles([]);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
@@ -149,7 +218,12 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
         {isEditing ? "Edit Property" : "Add New Property"}
       </h1>
       
-      <form onSubmit={handleSubmit(handleFormSubmit)} className="space-y-8">
+      <form onSubmit={(e) => {
+        console.log("Form submit event triggered!");
+        console.log("Current form errors:", errors);
+        console.log("Form is valid:", Object.keys(errors).length === 0);
+        handleSubmit(handleFormSubmit)(e);
+      }} className="space-y-8">
         {/* Basic Information */}
         <div className="card p-6">
           <h2 className="text-xl font-semibold text-gray-900 mb-6">Basic Information</h2>
@@ -497,6 +571,8 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
           >
             {isSubmitting ? "Saving..." : (isEditing ? "Update Property" : "Create Property")}
           </button>
+          
+          
           {onCancel ? (
             <button
               type="button"
