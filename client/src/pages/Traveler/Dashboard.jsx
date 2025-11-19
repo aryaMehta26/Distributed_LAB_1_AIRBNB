@@ -28,12 +28,13 @@ export default function TravelerDashboard(){
   const handleCancelBooking = async (bookingId) => {
     setIsLoading(true);
     try {
-      await api.patch(`/api/bookings/${bookingId}/dev`, { status: "CANCELLED" });
+      await api.patch(`/api/bookings/${bookingId}`, { status: "CANCELLED" });
       toast.success('Booking cancelled successfully');
       refetch();
     } catch (error) {
       console.error('Failed to cancel booking:', error);
-      toast.error('Failed to cancel booking');
+      const errorMessage = error.response?.data?.detail || error.response?.data?.message || 'Failed to cancel booking';
+      toast.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

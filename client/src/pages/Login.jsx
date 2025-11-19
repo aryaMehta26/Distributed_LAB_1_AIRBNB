@@ -163,8 +163,10 @@ export default function Login(){
           <div className="mt-6 p-4 bg-blue-50 rounded-lg">
             <h3 className="text-sm font-medium text-blue-800 mb-2">Demo Credentials</h3>
             <div className="text-xs text-blue-700 space-y-1">
-              <p><strong>Traveler:</strong> traveler@example.com / password123</p>
-              <p><strong>Owner:</strong> owner@example.com / password123</p>
+              <p><strong>Traveler:</strong> john.traveler@example.com / password123</p>
+              <p><strong>Traveler:</strong> jane.explorer@example.com / password123</p>
+              <p><strong>Owner:</strong> alice.owner@example.com / password123</p>
+              <p><strong>Owner:</strong> bob.host@example.com / password123</p>
             </div>
           </div>
         </form>

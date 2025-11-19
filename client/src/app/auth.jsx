@@ -1,82 +1,64 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { api } from "../lib/api";
+import React, { createContext, useContext, useEffect } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { loginUser, signupUser, logoutUser, checkAuth } from "../store/slices/authSlice";
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [ready, setReady] = useState(false);
+  const dispatch = useAppDispatch();
+  const { user, isAuthenticated, role, loading, error, ready } = useAppSelector((state) => state.auth);
 
+  // Check authentication status on app load
   useEffect(() => {
-    // Load user and token from localStorage on app start
-    const savedUser = localStorage.getItem("user");
-    const savedToken = localStorage.getItem("token");
-    
-    if (savedUser && savedToken) {
-      try {
-        const parsedUser = JSON.parse(savedUser);
-        setUser(parsedUser);
-        // Set token in axios headers
-        api.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
-      } catch (error) {
-        console.error("Error parsing saved user:", error);
-        localStorage.removeItem("user");
-        localStorage.removeItem("token");
-      }
+    if (!ready) {
+      dispatch(checkAuth());
     }
-    setReady(true);
-  }, []);
+  }, [dispatch, ready]);
 
   async function login(values) {
     try {
-      const response = await api.post("/api/auth/login", {
-        email: values.email,
-        password: values.password
-      });
-      
-      const { access_token, user: userData } = response.data;
-      
-      // Store token and user
-      localStorage.setItem("token", access_token);
-      localStorage.setItem("user", JSON.stringify(userData));
-      
-      // Set token in axios headers for future requests
-      api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
-      
-      setUser(userData);
-      return userData;
+      const result = await dispatch(loginUser(values)).unwrap();
+      return result.user;
     } catch (error) {
-      console.error("Login failed:", error);
+      // Error is already handled in Redux state
       throw error;
     }
   }
   
   async function signup(values) {
     try {
-      const response = await api.post("/api/auth/signup", values);
-      return response.data;
+      const result = await dispatch(signupUser(values)).unwrap();
+      return result;
     } catch (error) {
-      console.error("Signup failed:", error);
+      // Error is already handled in Redux state
       throw error;
     }
   }
   
   async function logout() {
-    try {
-      await api.post("/api/auth/logout");
-    } catch (error) {
-      console.error("Logout failed:", error);
-    }
-    
-    setUser(null);
-    localStorage.removeItem("user");
-    localStorage.removeItem("token");
-    delete api.defaults.headers.common['Authorization'];
+    await dispatch(logoutUser());
   }
 
+  // Keep the same interface for backward compatibility
+  const value = {
+    user,
+    setUser: (newUser) => {
+      // This is kept for backward compatibility but will be handled by Redux
+      // Components should use Redux directly for better state management
+    },
+    login,
+    signup,
+    logout,
+    ready,
+    isAuthenticated,
+    role,
+    loading,
+    error,
+  };
+
   return (
-    <AuthCtx.Provider value={{ user, setUser, login, signup, logout, ready }}>
+    <AuthCtx.Provider value={value}>
       {children}
     </AuthCtx.Provider>
   );

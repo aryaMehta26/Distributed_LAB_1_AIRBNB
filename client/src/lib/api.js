@@ -20,18 +20,49 @@ export const aiApi = axios.create({
   },
 });
 
-// Request interceptor for auth token
-api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+// Store reference will be set after store is created (to avoid circular dependency)
+let storeRef = null;
+
+// Function to setup interceptors after store is created
+export function setupApiInterceptors(store) {
+  storeRef = store;
+  
+  // Request interceptor for auth token
+  // Gets token from Redux store (which syncs with localStorage)
+  api.interceptors.request.use(
+    (config) => {
+      // Get token from Redux store or localStorage
+      const token = storeRef 
+        ? storeRef.getState().auth.token || localStorage.getItem('token')
+        : localStorage.getItem('token');
+      
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    },
+    (error) => {
+      return Promise.reject(error);
     }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+  );
+
+  // Response interceptor to handle 401 errors (unauthorized)
+  api.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      if (error.response?.status === 401) {
+        // Token is invalid, clear auth state synchronously
+        // Using action type string to avoid circular dependency
+        if (storeRef) {
+          storeRef.dispatch({ type: 'auth/clearAuth' });
+        }
+        delete api.defaults.headers.common['Authorization'];
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+      }
+      return Promise.reject(error);
+    }
+  );
+}
 
 export default api;
