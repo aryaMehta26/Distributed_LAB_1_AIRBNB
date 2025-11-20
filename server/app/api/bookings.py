@@ -64,21 +64,25 @@ async def create_booking(
         )
     
     # Check availability - find overlapping bookings
+    # Convert date objects to datetime for MongoDB comparison
+    start_datetime = datetime.combine(booking_data.start_date, datetime.min.time()) if isinstance(booking_data.start_date, date) else booking_data.start_date
+    end_datetime = datetime.combine(booking_data.end_date, datetime.min.time()) if isinstance(booking_data.end_date, date) else booking_data.end_date
+    
     overlapping = await db[BOOKING_COLLECTION].find_one({
         "property_id": property_id,
         "status": {"$in": ["PENDING", "ACCEPTED"]},
         "$or": [
             {
-                "start_date": {"$lte": booking_data.start_date},
-                "end_date": {"$gte": booking_data.start_date}
+                "start_date": {"$lte": start_datetime},
+                "end_date": {"$gte": start_datetime}
             },
             {
-                "start_date": {"$lte": booking_data.end_date},
-                "end_date": {"$gte": booking_data.end_date}
+                "start_date": {"$lte": end_datetime},
+                "end_date": {"$gte": end_datetime}
             },
             {
-                "start_date": {"$gte": booking_data.start_date},
-                "end_date": {"$lte": booking_data.end_date}
+                "start_date": {"$gte": start_datetime},
+                "end_date": {"$lte": end_datetime}
             }
         ]
     })
@@ -248,7 +252,7 @@ async def update_booking_status(
     
     # Check permissions
     if user_role == "OWNER":
-        # Owners can accept or decline pending bookings for their properties
+    # Owners can accept or decline pending bookings for their properties
         if str(property_doc.get("owner_id")) != current_user["id"]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -268,7 +272,7 @@ async def update_booking_status(
             )
     
     elif user_role == "TRAVELER":
-        # Travelers can cancel their own bookings
+    # Travelers can cancel their own bookings
         if str(booking_doc.get("traveler_id")) != current_user["id"]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

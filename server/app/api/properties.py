@@ -15,6 +15,29 @@ from app.utils.auth import get_current_user, get_current_owner
 
 router = APIRouter(prefix="/api/properties", tags=["Properties"])
 
+@router.get("")
+async def list_properties(
+    owner_id: Optional[str] = Query(None),
+    db: AsyncIOMotorDatabase = Depends(get_db)
+):
+    """List properties, optionally filtered by owner_id"""
+    query = {}
+    if owner_id:
+        try:
+            query["owner_id"] = ObjectId(owner_id)
+        except Exception:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid owner_id format"
+            )
+    
+    properties = []
+    async for prop_doc in db[PROPERTY_COLLECTION].find(query):
+        prop_dict = property_to_dict(prop_doc)
+        properties.append(PropertyResponse(**prop_dict))
+    
+    return properties
+
 @router.get("/search")
 async def search_properties(
     location: Optional[str] = Query(None),

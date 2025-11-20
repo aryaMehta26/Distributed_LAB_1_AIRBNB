@@ -52,7 +52,21 @@ export default function Login(){
         navigate("/traveler/dashboard");
       }
     } catch(e) { 
-      const errorMessage = e.response?.data?.message || "Login failed. Please check your credentials and try again.";
+      // Redux thunk errors are thrown as strings when using rejectWithValue
+      // Check if it's a string first, then check for error object properties
+      let errorMessage = "Login failed. Please check your credentials and try again.";
+      
+      if (typeof e === 'string') {
+        errorMessage = e;
+      } else if (e?.response?.data?.detail) {
+        errorMessage = e.response.data.detail;
+      } else if (e?.response?.data?.message) {
+        errorMessage = e.response.data.message;
+      } else if (e?.message) {
+        errorMessage = e.message;
+      }
+      
+      console.error("Login error details:", e);
       setSubmitError(errorMessage);
       toast.error(errorMessage); 
     }

@@ -17,11 +17,13 @@ export const loginUser = createAsyncThunk(
   'auth/loginUser',
   async (credentials, { rejectWithValue }) => {
     try {
+      console.log('🔐 Attempting login for:', credentials.email);
       const response = await api.post('/api/auth/login', {
         email: credentials.email,
         password: credentials.password,
       });
       
+      console.log('✅ Login successful:', response.data);
       const { access_token, user: userData } = response.data;
       
       // Set token in axios headers for future requests
@@ -29,9 +31,12 @@ export const loginUser = createAsyncThunk(
       
       return { token: access_token, user: userData };
     } catch (error) {
-      return rejectWithValue(
-        error.response?.data?.detail || error.response?.data?.message || 'Login failed. Please check your credentials and try again.'
-      );
+      console.error('❌ Login error:', error);
+      console.error('Error response:', error.response);
+      console.error('Error data:', error.response?.data);
+      const errorMessage = error.response?.data?.detail || error.response?.data?.message || error.message || 'Login failed. Please check your credentials and try again.';
+      console.error('Error message:', errorMessage);
+      return rejectWithValue(errorMessage);
     }
   }
 );
