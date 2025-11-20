@@ -33,7 +33,7 @@ async def init_database():
         await db.drop_collection(BOOKING_COLLECTION)
         await db.drop_collection("favorites")
         await db.drop_collection("sessions")
-        
+    
         print("Creating collections...")
         # Collections will be created automatically on first insert
         

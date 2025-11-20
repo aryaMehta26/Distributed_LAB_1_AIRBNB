@@ -23,8 +23,6 @@ import PropertyDetail from "../pages/Properties/Detail";
 import Experiences from "../pages/Experiences/Experiences";
 import Services from "../pages/Services/Services";
 import TestAuth from "../pages/TestAuth";
-import TestRedux from "../pages/TestRedux";
-import TestReduxSimple from "../pages/TestReduxSimple";
 import { RequireAuth } from "./auth";
 
 export const router = createBrowserRouter([
@@ -37,8 +35,6 @@ export const router = createBrowserRouter([
       { path: "login", element: <Login /> },
       { path: "signup", element: <Signup /> },
       { path: "test-auth", element: <TestAuth /> },
-      { path: "test-redux", element: <TestRedux /> },
-      { path: "test-redux-simple", element: <TestReduxSimple /> },
 
       { path: "properties", element: <PropertyList /> },
       { path: "properties/:id", element: <PropertyDetail /> },
