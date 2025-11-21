@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect } from "react";
+import { Navigate, useLocation } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { loginUser, signupUser, logoutUser, checkAuth } from "../store/slices/authSlice";
 
@@ -64,10 +65,21 @@ export function AuthProvider({ children }) {
   );
 }
 
-export function RequireAuth({ role, children }) {
+export function RequireAuth({ role, redirectTo = "/login", children }) {
   const { user, ready } = useAuth();
-  if (!ready) return <div className="p-6">Loading...</div>;
-  if (!user) return <div className="p-6">Please log in.</div>;
-  if (role && user.role !== role) return <div className="p-6">Unauthorized.</div>;
+  const location = useLocation();
+
+  if (!ready) {
+    return <div className="p-6">Loading...</div>;
+  }
+
+  if (!user) {
+    return <Navigate to={redirectTo} state={{ from: location }} replace />;
+  }
+
+  if (role && user.role !== role) {
+    return <Navigate to="/" replace />;
+  }
+
   return children;
 }

@@ -20,21 +20,42 @@ export default function AppLayout() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const homePath = user ? "/properties" : "/";
+  const favoritesPath = user
+    ? user.role === "OWNER"
+      ? "/owner/favorites"
+      : "/traveler/favorites"
+    : "/login";
+
   const categories = [
-    { label: "Homes", path: "/properties" },
-    { label: "Experiences", path: "/experiences" },
-    { label: "Services", path: "/services" },
+    { 
+      label: "Homes", 
+      path: homePath, 
+      requiresAuth: true,
+      isActive: (pathname) => pathname === "/" || pathname.startsWith("/properties")
+    },
+    { 
+      label: "Experiences", 
+      path: "/experiences",
+      isActive: (pathname) => pathname.startsWith("/experiences")
+    },
+    { 
+      label: "Services", 
+      path: "/services",
+      isActive: (pathname) => pathname.startsWith("/services")
+    },
     { 
       label: "Favorites", 
-      path: user?.role === "OWNER" ? "/owner/favorites" : "/traveler/favorites" 
+      path: favoritesPath,
+      requiresAuth: true,
+      isActive: (pathname) => pathname.includes("/favorites")
     },
   ];
 
-  const isActiveCategory = (path) => {
-    if (path === "/properties") {
-      return location.pathname === "/" || location.pathname.startsWith("/properties");
-    }
-    return location.pathname.startsWith(path);
+  const isActiveCategory = (category) => {
+    return category.isActive
+      ? category.isActive(location.pathname)
+      : location.pathname.startsWith(category.path);
   };
 
   return (
@@ -63,13 +84,13 @@ export default function AppLayout() {
                 key={category.path}
                 to={category.path}
                 className={`relative py-2 text-sm font-medium transition-colors ${
-                  isActiveCategory(category.path)
+                  isActiveCategory(category)
                     ? "text-black"
                     : "text-gray-600 hover:text-black"
                 }`}
               >
                 {category.label}
-                {isActiveCategory(category.path) && (
+                {isActiveCategory(category) && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-black" />
                 )}
               </Link>

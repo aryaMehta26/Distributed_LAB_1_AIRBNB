@@ -36,8 +36,22 @@ export const router = createBrowserRouter([
       { path: "signup", element: <Signup /> },
       { path: "test-auth", element: <TestAuth /> },
 
-      { path: "properties", element: <PropertyList /> },
-      { path: "properties/:id", element: <PropertyDetail /> },
+      { 
+        path: "properties", 
+        element: (
+          <RequireAuth redirectTo="/">
+            <PropertyList />
+          </RequireAuth>
+        ) 
+      },
+      { 
+        path: "properties/:id", 
+        element: (
+          <RequireAuth redirectTo="/">
+            <PropertyDetail />
+          </RequireAuth>
+        ) 
+      },
       { path: "experiences", element: <Experiences /> },
       { path: "services", element: <Services /> },
 
