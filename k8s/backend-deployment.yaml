@@ -20,38 +20,23 @@ spec:
         ports:
         - containerPort: 8000
         env:
-        - name: DATABASE_URL
-          value: mysql+pymysql://root:$(MYSQL_ROOT_PASSWORD)@mysql:3306/airbnb_db
-        - name: MYSQL_ROOT_PASSWORD
+        - name: MONGODB_URL
+          value: mongodb://mongodb:27017
+        - name: MONGODB_DB_NAME
+          valueFrom:
+            configMapKeyRef:
+              name: app-config
+              key: MONGODB_DB_NAME
+        - name: MONGODB_USER
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
-              key: root-password
-        - name: DB_HOST
-          valueFrom:
-            configMapKeyRef:
-              name: app-config
-              key: DB_HOST
-        - name: DB_PORT
-          valueFrom:
-            configMapKeyRef:
-              name: app-config
-              key: DB_PORT
-        - name: DB_USER
-          valueFrom:
-            configMapKeyRef:
-              name: app-config
-              key: DB_USER
-        - name: DB_PASSWORD
+              name: mongodb-secret
+              key: root-username
+        - name: MONGODB_PASSWORD
           valueFrom:
             secretKeyRef:
-              name: mysql-secret
+              name: mongodb-secret
               key: root-password
-        - name: DB_NAME
-          valueFrom:
-            configMapKeyRef:
-              name: app-config
-              key: DB_NAME
         - name: SECRET_KEY
           valueFrom:
             secretKeyRef:
