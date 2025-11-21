@@ -30,18 +30,24 @@ echo "Creating Kafka topics..."
 kubectl apply -f k8s/kafka-topics-job.yaml
 sleep 10  # Give job time to complete
 
-# Deploy MySQL
-kubectl apply -f k8s/mysql-deployment.yaml
+# Deploy MongoDB init script
+echo "Deploying MongoDB initialization script..."
+kubectl apply -f k8s/mongodb-init-configmap.yaml
 
-# Wait for MySQL to be ready
-echo "Waiting for MySQL to be ready..."
-kubectl wait --for=condition=ready pod -l app=mysql -n lab1-airbnb --timeout=120s
+# Deploy MongoDB
+echo "Deploying MongoDB..."
+kubectl apply -f k8s/mongodb-deployment.yaml
 
-# Deploy backend
-kubectl apply -f k8s/backend-deployment.yaml
+# Wait for MongoDB to be ready
+echo "Waiting for MongoDB to be ready..."
+kubectl wait --for=condition=ready pod -l app=mongodb -n lab1-airbnb --timeout=120s
 
-# Deploy agent
-kubectl apply -f k8s/agent-deployment.yaml
+# Deploy application microservices + gateway
+echo "Deploying application services..."
+kubectl apply -f k8s/microservices.yaml
+
+# Deploy AI agent
+kubectl apply -f k8s/agent-service.yaml
 
 # Deploy frontend
 kubectl apply -f k8s/frontend-deployment.yaml
