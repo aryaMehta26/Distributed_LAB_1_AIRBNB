@@ -1,32 +1,33 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { api } from "../../lib/api";
+import { useState, useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
+import { searchProperties } from "../../store/slices/propertySlice";
 import SearchBar from "./SearchBar";
 import PropertyCard from "../../components/Property/PropertyCard";
 
-export default function PropertyList(){
+export default function PropertyList() {
   const [params, setParams] = useState({});
-  
+  const dispatch = useDispatch();
+  const {
+    searchResults,
+    searchLoading,
+    searchError
+  } = useSelector((state) => state.property);
+
   const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/property/400/300";
     return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
-  
-  // Fetch real data from API
-  const { data, isLoading, error } = useQuery({
-    queryKey: ['properties', params],
-    queryFn: async () => {
-      // Filter out undefined values from params
-      const cleanParams = Object.fromEntries(
-        Object.entries(params).filter(([_, value]) => value !== undefined && value !== '')
-      );
-      const response = await api.get('/api/properties/search', { params: cleanParams });
-      return response.data;
-    }
-  });
 
-  if (isLoading) {
+  // Fetch properties when params change
+  useEffect(() => {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([_, value]) => value !== undefined && value !== '')
+    );
+    dispatch(searchProperties(cleanParams));
+  }, [dispatch, params]);
+
+  if (searchLoading && searchResults.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50">
         <SearchBar onSearch={setParams} />
@@ -48,14 +49,14 @@ export default function PropertyList(){
     );
   }
 
-  if (error) {
+  if (searchError) {
     return (
       <div className="min-h-screen bg-gray-50">
         <SearchBar onSearch={setParams} />
         <div className="container mx-auto px-4 pb-8">
           <div className="text-center py-12">
             <h2 className="text-2xl font-semibold text-gray-900 mb-4">Error loading properties</h2>
-            <p className="text-gray-600">{error.message}</p>
+            <p className="text-gray-600">{searchError || "Something went wrong"}</p>
           </div>
         </div>
       </div>
@@ -67,7 +68,7 @@ export default function PropertyList(){
       <SearchBar onSearch={setParams} />
       <div className="container mx-auto px-4 pb-8">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          {data?.items?.map(property => (
+          {searchResults?.map(property => (
             <PropertyCard
               key={property.id}
               property={{
