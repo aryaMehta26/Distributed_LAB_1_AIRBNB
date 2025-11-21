@@ -68,12 +68,17 @@ async def search_properties(
     items = []
     for prop_doc in properties:
         prop_dict = property_to_dict(prop_doc)
+        images = prop_dict.get("photos", []) or []
+        cover_image = images[0] if images else None
+
         items.append({
             "id": prop_dict["id"],
             "name": prop_dict["name"],
             "location": prop_dict["location"],
             "price": prop_dict["price"],
-            "image": prop_dict["photos"][0] if prop_dict["photos"] and len(prop_dict["photos"]) > 0 else "https://picsum.photos/seed/default/800/400",
+            "type": prop_dict.get("type", "Entire home"),
+            "photos": images,
+            "image": cover_image or "https://picsum.photos/seed/default/800/400",
             "bedrooms": prop_dict["bedrooms"],
             "bathrooms": prop_dict["bathrooms"],
             "rating": prop_dict["rating"],
