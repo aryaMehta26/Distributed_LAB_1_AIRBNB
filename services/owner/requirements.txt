@@ -1,0 +1,36 @@
+# Core dependencies
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+bcrypt<5.0.0  # Compatible with passlib 1.7.4
+python-dotenv==1.0.0
+
+# Database - MongoDB
+motor==3.3.2
+pymongo==4.6.0
+# Note: bson is included with pymongo, no need to install separately
+
+# Session management
+itsdangerous==2.1.2
+starlette==0.27.0
+
+# File upload
+aiofiles==23.2.1
+Pillow>=10.0.0
+
+# AI/ML dependencies for concierge (simplified)
+requests==2.31.0
+pydantic==2.5.0
+email-validator>=2.0.0  # Required for EmailStr in Pydantic
+
+# CORS and security
+python-multipart==0.0.6
+
+# Development tools
+pytest==7.4.3
+httpx==0.25.2
+
+# Kafka
+kafka-python==2.0.2
