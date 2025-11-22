@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
+import { uploadImage } from '../../lib/upload';
 import { toast } from 'sonner';
+import { useAuth } from '../../app/auth';
 
 const countries = [
   { code: 'US', name: 'United States' },
@@ -43,6 +45,12 @@ export default function TravelerProfile() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const queryClient = useQueryClient();
+  const { user, setUser } = useAuth();
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolveImageUrl = (url) => {
+    if (!url) return "https://img.freepik.com/premium-photo/ai-generated-images-build-user-profile-page_1290175-28.jpg";
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+  };
   
   // Fetch profile data
   const { data: profile, isLoading, error } = useQuery({
@@ -59,10 +67,18 @@ export default function TravelerProfile() {
       const response = await api.put('/api/traveler/profile', profileData);
       return response.data;
     },
-    onSuccess: () => {
+    onSuccess: async (updatedProfile) => {
       queryClient.invalidateQueries(['traveler-profile']);
+      // Update auth context with new profile data
+      if (setUser && updatedProfile) {
+        const updatedUser = { ...(user || {}), ...updatedProfile };
+        setUser(updatedUser);
+        localStorage.setItem('user', JSON.stringify(updatedUser));
+      }
       toast.success('Profile updated successfully!');
       setIsEditing(false);
+      setSelectedFile(null);
+      setPreviewUrl(null);
     },
     onError: (error) => {
       toast.error('Failed to update profile');
@@ -81,7 +97,7 @@ export default function TravelerProfile() {
   };
 
   // Handle form submission
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
     const formData = new FormData(event.target);
     
@@ -96,9 +112,22 @@ export default function TravelerProfile() {
       gender: formData.get('gender')
     };
 
+    // If a new avatar file is selected, upload it first
+    try {
+      if (selectedFile) {
+        const uploadResult = await uploadImage(selectedFile);
+        if (uploadResult?.url) {
+          profileData.avatar_url = uploadResult.url;
+        }
+      }
+    } catch (error) {
+      console.warn('Avatar upload failed, saving other profile fields', error);
+      toast.error('Failed to upload avatar, but other changes will be saved');
+    }
+
     // Remove empty values
     Object.keys(profileData).forEach(key => {
-      if (profileData[key] === '' || profileData[key] === null) {
+      if (profileData[key] === '' || profileData[key] === null || (Array.isArray(profileData[key]) && profileData[key].length === 0)) {
         delete profileData[key];
       }
     });
@@ -128,7 +157,7 @@ export default function TravelerProfile() {
                 <div className="flex flex-col items-center">
                   <div className="relative mb-4">
                     <img
-                      src={previewUrl || profile?.avatar_url || "https://img.freepik.com/premium-photo/ai-generated-images-build-user-profile-page_1290175-28.jpg"}
+                      src={previewUrl || resolveImageUrl(profile?.avatar_url) || "https://img.freepik.com/premium-photo/ai-generated-images-build-user-profile-page_1290175-28.jpg"}
                       alt="Profile"
                       className="w-32 h-32 rounded-full object-cover border-4 border-white shadow-lg"
                     />

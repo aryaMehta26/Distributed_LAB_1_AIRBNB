@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
-import { loginUser, signupUser, logoutUser, checkAuth } from "../store/slices/authSlice";
+import { loginUser, signupUser, logoutUser, checkAuth, setUser } from "../store/slices/authSlice";
 
 const AuthCtx = createContext(null);
 export const useAuth = () => useContext(AuthCtx);
@@ -45,8 +45,11 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     setUser: (newUser) => {
-      // This is kept for backward compatibility but will be handled by Redux
-      // Components should use Redux directly for better state management
+      // Update Redux store and localStorage
+      if (newUser) {
+        dispatch(setUser(newUser));
+        localStorage.setItem('user', JSON.stringify(newUser));
+      }
     },
     login,
     signup,

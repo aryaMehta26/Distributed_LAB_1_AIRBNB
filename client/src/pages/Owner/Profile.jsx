@@ -70,20 +70,17 @@ export default function OwnerProfile() {
       const response = await api.put('/api/owner/profile', profileData);
       return response.data;
     },
-    onSuccess: async () => {
+    onSuccess: async (updatedProfile) => {
       queryClient.invalidateQueries(['owner-profile']);
-      try {
-        // Fetch fresh profile and sync to auth context + localStorage
-        const refreshed = await api.get('/api/owner/profile');
-        const profile = refreshed.data;
-        const updatedUser = { ...(user || {}), name: profile?.name, avatar_url: profile?.avatar_url };
+      // Update auth context with new profile data
+      if (setUser && updatedProfile) {
+        const updatedUser = { ...(user || {}), ...updatedProfile };
         setUser(updatedUser);
-        localStorage.setItem('user', JSON.stringify(updatedUser));
-      } catch (e) {
-        // noop
       }
       toast.success('Profile updated successfully!');
       setIsEditing(false);
+      setSelectedFile(null);
+      setPreviewUrl(null);
     },
     onError: (error) => {
       toast.error('Failed to update profile');
