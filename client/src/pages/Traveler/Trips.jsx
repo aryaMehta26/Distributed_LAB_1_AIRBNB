@@ -7,7 +7,9 @@ export default function TravelerTrips() {
   const { data: trips = [], isLoading, error } = useQuery({
     queryKey: ['traveler-trips'],
     queryFn: async () => {
-      const response = await api.get('/api/bookings');
+      const response = await api.get('/api/bookings', {
+        params: { role: 'traveler' }
+      });
       return response.data;
     }
   });

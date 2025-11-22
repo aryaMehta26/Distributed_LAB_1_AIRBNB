@@ -30,11 +30,9 @@ export default function OwnerDashboard(){
   const { data: bookings = [], isLoading, error, refetch } = useQuery({
     queryKey: ['owner-bookings', user?.id],
     queryFn: async () => {
-      // Use the current user's ID to filter bookings
-      const ownerId = user?.id || 3; // Default to Alice (ID 3) for development
-      console.log("Fetching bookings for owner ID:", ownerId);
-      const response = await api.get(`/api/bookings?role=owner&owner_id=${ownerId}`);
-      console.log("Bookings response:", response.data);
+      const response = await api.get(`/api/bookings`, {
+        params: { role: 'owner' }
+      });
       return response.data;
     },
     enabled: !!user // Only run query when user is loaded

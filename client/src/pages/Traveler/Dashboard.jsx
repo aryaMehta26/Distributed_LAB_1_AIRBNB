@@ -19,7 +19,7 @@ export default function TravelerDashboard(){
     enabled: !!user?.id,
     queryFn: async () => {
       const response = await api.get(`/api/bookings`, {
-        params: { role: 'traveler', traveler_id: user.id }
+        params: { role: 'traveler' }
       });
       return response.data;
     }

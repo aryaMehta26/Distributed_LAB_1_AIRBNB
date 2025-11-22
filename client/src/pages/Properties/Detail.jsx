@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { useParams, Navigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../../lib/api";
 import BookingForm from "../../components/Forms/BookingForm";
@@ -8,7 +8,8 @@ import { useAuth } from "../../app/auth";
 export default function PropertyDetail(){
   const { id } = useParams();
   const queryClient = useQueryClient();
-  const { user } = useAuth();
+  const { user, ready } = useAuth();
+  const isAuthenticated = ready && !!user;
   
   const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
@@ -18,30 +19,29 @@ export default function PropertyDetail(){
   
   const { data, isLoading, error } = useQuery({ 
     queryKey: ["property", id], 
-    queryFn: async () => (await api.get(`/api/properties/${id}`)).data 
+    queryFn: async () => (await api.get(`/api/properties/${id}`)).data,
+    enabled: isAuthenticated
   });
 
   // Check if property is in favorites
   const { data: favorites = [] } = useQuery({
     queryKey: ['favorites', user?.id],
     queryFn: async () => {
-      const userId = user?.id || 1; // Default to user ID 1 for development
-      const response = await api.get(`/api/favorites/?user_id=${userId}`);
+      const response = await api.get(`/api/favorites/?user_id=${user.id}`);
       return response.data;
     },
-    enabled: !!user // Only run when user is loaded
+    enabled: isAuthenticated
   });
 
-  const isFavorite = favorites.some(fav => fav.property_id === parseInt(id));
+  const isFavorite = favorites.some(fav => fav.property_id === id);
 
   // Add/Remove from favorites mutation
   const toggleFavoriteMutation = useMutation({
     mutationFn: async () => {
-      const userId = user?.id || 1; // Default to user ID 1 for development
       if (isFavorite) {
-        await api.delete(`/api/favorites/${id}?user_id=${userId}`);
+        await api.delete(`/api/favorites/${id}?user_id=${user.id}`);
       } else {
-        await api.post(`/api/favorites/${id}?user_id=${userId}`);
+        await api.post(`/api/favorites/${id}?user_id=${user.id}`);
       }
     },
     onSuccess: () => {
@@ -57,6 +57,14 @@ export default function PropertyDetail(){
   const handleToggleFavorite = () => {
     toggleFavoriteMutation.mutate();
   };
+
+  if (!ready) {
+    return <div className="min-h-screen bg-white flex items-center justify-center">Loading...</div>;
+  }
+
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
 
   if (isLoading) {
     return (

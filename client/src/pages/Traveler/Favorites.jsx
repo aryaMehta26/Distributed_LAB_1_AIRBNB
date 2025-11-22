@@ -18,7 +18,7 @@ export default function TravelerFavorites() {
     queryKey: ['favorites', user?.id],
     enabled: !!user?.id,
     queryFn: async () => {
-      const response = await api.get(`/api/favorites/?user_id=${user.id}`);
+      const response = await api.get(`/api/favorites`);
       return response.data;
     }
   });
@@ -26,8 +26,7 @@ export default function TravelerFavorites() {
   // Remove from favorites mutation
   const removeFavoriteMutation = useMutation({
     mutationFn: async (propertyId) => {
-      const uid = user?.id;
-      await api.delete(`/api/favorites/${propertyId}?user_id=${uid}`);
+      await api.delete(`/api/favorites/${propertyId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['favorites']);

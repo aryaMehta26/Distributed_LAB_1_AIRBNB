@@ -1,12 +1,15 @@
 import { useState, useEffect } from "react";
+import { Navigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { searchProperties } from "../../store/slices/propertySlice";
 import SearchBar from "./SearchBar";
 import PropertyCard from "../../components/Property/PropertyCard";
+import { useAuth } from "../../app/auth";
 
 export default function PropertyList() {
   const [params, setParams] = useState({});
   const dispatch = useDispatch();
+  const { user, ready } = useAuth();
   const {
     searchResults,
     searchLoading,
@@ -21,11 +24,20 @@ export default function PropertyList() {
 
   // Fetch properties when params change
   useEffect(() => {
+    if (!ready || !user) return;
     const cleanParams = Object.fromEntries(
       Object.entries(params).filter(([_, value]) => value !== undefined && value !== '')
     );
     dispatch(searchProperties(cleanParams));
-  }, [dispatch, params]);
+  }, [dispatch, params, ready, user]);
+
+  if (!ready) {
+    return <div className="min-h-screen bg-white flex items-center justify-center">Loading...</div>;
+  }
+
+  if (!user) {
+    return <Navigate to="/" replace />;
+  }
 
   if (searchLoading && searchResults.length === 0) {
     return (

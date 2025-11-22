@@ -17,9 +17,7 @@ export default function OwnerFavorites() {
   const { data: favorites = [], isLoading, error } = useQuery({
     queryKey: ['owner-favorites', user?.id],
     queryFn: async () => {
-      // Use the current user's ID to get their favorites
-      const ownerId = user?.id || 3; // Default to Alice (ID 3) for development
-      const response = await api.get(`/api/favorites/?user_id=${ownerId}`);
+      const response = await api.get(`/api/favorites`);
       return response.data;
     },
     enabled: !!user // Only run query when user is loaded
@@ -28,8 +26,7 @@ export default function OwnerFavorites() {
   // Remove from favorites mutation
   const removeFavoriteMutation = useMutation({
     mutationFn: async (propertyId) => {
-      const ownerId = user?.id || 3; // Default to Alice (ID 3) for development
-      await api.delete(`/api/favorites/${propertyId}?user_id=${ownerId}`);
+      await api.delete(`/api/favorites/${propertyId}`);
     },
     onSuccess: () => {
       queryClient.invalidateQueries(['owner-favorites']);
