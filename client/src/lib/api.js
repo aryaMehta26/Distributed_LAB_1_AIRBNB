@@ -27,24 +27,24 @@ let storeRef = null;
 export function setupApiInterceptors(store) {
   storeRef = store;
   
-  // Request interceptor for auth token
+// Request interceptor for auth token
   // Gets token from Redux store (which syncs with localStorage)
-  api.interceptors.request.use(
-    (config) => {
+api.interceptors.request.use(
+  (config) => {
       // Get token from Redux store or localStorage
       const token = storeRef 
         ? storeRef.getState().auth.token || localStorage.getItem('token')
         : localStorage.getItem('token');
       
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-      return config;
-    },
-    (error) => {
-      return Promise.reject(error);
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
-  );
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
   // Response interceptor to handle 401 errors (unauthorized)
   api.interceptors.response.use(

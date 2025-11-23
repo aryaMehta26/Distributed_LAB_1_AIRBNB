@@ -11,7 +11,7 @@ export default function AddProperty() {
   const { user } = useAuth();
 
   const createPropertyMutation = useMutation({
-    mutationFn: async (values) => (await api.post(`/api/properties?owner_id=${user?.id ?? ""}`, values)).data,
+    mutationFn: async (values) => (await api.post(`/api/properties/`, values)).data,
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["properties"] });
       toast.success("Property created successfully!");
@@ -19,7 +19,9 @@ export default function AddProperty() {
     },
     onError: (error) => {
       console.error("Property creation failed:", error);
-      toast.error("Failed to create property. Please try again.");
+      const errorMessage = error.response?.data?.detail || error.response?.data?.message || "Failed to create property. Please try again.";
+      console.error("Error details:", error.response?.data);
+      toast.error(errorMessage);
     }
   });
 

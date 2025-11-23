@@ -30,12 +30,31 @@ export default function OwnerDashboard(){
   const { data: bookings = [], isLoading, error, refetch } = useQuery({
     queryKey: ['owner-bookings', user?.id],
     queryFn: async () => {
-      const response = await api.get(`/api/bookings`, {
-        params: { role: 'owner' }
-      });
-      return response.data;
+      if (!user || user.role !== 'OWNER') {
+        console.log('Not fetching bookings - user not owner:', user);
+        return [];
+      }
+      try {
+        console.log('Fetching owner bookings for user:', user.id);
+        const response = await api.get(`/api/bookings`, {
+          params: { role: 'owner' }
+        });
+        console.log('Owner bookings API response:', response.status, response.data);
+        const bookingsData = Array.isArray(response.data) ? response.data : [];
+        console.log(`✅ Found ${bookingsData.length} bookings for owner`);
+        if (bookingsData.length > 0) {
+          console.log('Sample booking:', bookingsData[0]);
+        }
+        return bookingsData;
+      } catch (err) {
+        console.error('Error fetching owner bookings:', err);
+        console.error('Error response:', err.response?.data);
+        return [];
+      }
     },
-    enabled: !!user // Only run query when user is loaded
+    enabled: !!user && user.role === 'OWNER', // Only run query when user is loaded and is owner
+    refetchInterval: 10000, // Refetch every 10 seconds to get new bookings
+    retry: 2
   });
 
   const handleBookingAction = async (bookingId, action) => {
@@ -73,8 +92,38 @@ export default function OwnerDashboard(){
 
   const isPending = (status) => String(status || '').toUpperCase() === 'PENDING';
 
-  if (isLoading) return <div>Loading bookings...</div>;
-  if (error) return <div>Error loading bookings: {error.message}</div>;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-red-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading bookings...</p>
+        </div>
+      </div>
+    );
+  }
+  
+  if (error) {
+    console.error('Dashboard error:', error);
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <p className="text-red-600 mb-2">Error loading bookings: {error.message}</p>
+          <button 
+            onClick={() => refetch()} 
+            className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+          >
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+  
+  // Debug logging
+  console.log('Dashboard render - bookings:', bookings);
+  console.log('Dashboard render - bookings length:', bookings?.length);
+  console.log('Dashboard render - user:', user);
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -144,8 +193,32 @@ export default function OwnerDashboard(){
 
           {/* Booking Requests */}
           <div className="lg:col-span-3">
-            <h2 className="text-xl font-semibold text-gray-900 mb-6">Recent Booking Requests</h2>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-semibold text-gray-900">Recent Booking Requests</h2>
+              <button
+                onClick={() => refetch()}
+                className="px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+              >
+                Refresh
+              </button>
+            </div>
             
+            {bookings.length === 0 ? (
+              <div className="card p-12 text-center">
+                <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                </svg>
+                <h3 className="text-lg font-semibold text-gray-900 mb-2">No Booking Requests Yet</h3>
+                <p className="text-gray-600 mb-4">When travelers book your properties, they will appear here.</p>
+                <button
+                  onClick={() => refetch()}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  Refresh
+                </button>
+              </div>
+            ) : (
+              <>
             {/* Desktop Table View */}
             <div className="hidden md:block">
               <div className="card overflow-hidden">
@@ -290,6 +363,8 @@ export default function OwnerDashboard(){
                 </div>
               ))}
             </div>
+            </>
+            )}
           </div>
         </div>
       </div>

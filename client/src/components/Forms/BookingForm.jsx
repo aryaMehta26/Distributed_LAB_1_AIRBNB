@@ -84,11 +84,11 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     try {
       console.log("Making API request to create booking...");
       const response = await api.post(`/api/bookings`, {
-        property_id: Number(propertyId),
+        property_id: String(propertyId), // Backend expects string ObjectId
         start_date: data.startDate,
         end_date: data.endDate,
         guests: Number(data.guests)
-      }, { params: { role: 'traveler', traveler_id: user?.id } });
+      });
       
       console.log("Booking created successfully:", response.data);
       toast.success("Booking created successfully! Your request is pending host approval.");
@@ -176,7 +176,7 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         </div>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form className="space-y-4">
         {/* Submission Error Alert */}
         <FormAlert type="error">{submitError}</FormAlert>
 
@@ -260,26 +260,92 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
 
         {/* Submit Button */}
         <SubmitButton
+          type="submit"
           isLoading={isSubmitting}
-          disabled={false}
-          onClick={async () => {
-            console.log("Reserve button clicked, form valid:", isFormValid());
+          disabled={!isFormValid()}
+          onClick={async (e) => {
+            e.preventDefault(); // Prevent default form submission
+            e.stopPropagation();
+            
+            console.log("Reserve button clicked!");
+            console.log("Form valid:", isFormValid());
             console.log("Form data:", { watchedStartDate, watchedEndDate, watchedGuests });
             
-            // Test direct API call
+            if (!isFormValid()) {
+              toast.error("Please fill in all required fields");
+              return;
+            }
+
+            // Get form values
+            const formData = {
+              startDate: watchedStartDate,
+              endDate: watchedEndDate,
+              guests: watchedGuests
+            };
+
+            if (!formData.startDate || !formData.endDate || !formData.guests) {
+              toast.error("Please fill in all required fields");
+              return;
+            }
+
+            setIsSubmitting(true);
+            setSubmitError("");
+
             try {
-              console.log("Testing direct API call...");
-              const response = await api.post(`/api/bookings`, {
-                property_id: Number(propertyId),
-                start_date: watchedStartDate || "2024-12-01",
-                end_date: watchedEndDate || "2024-12-03",
-                guests: Number(watchedGuests) || 2
-              }, { params: { role: 'traveler', traveler_id: user?.id } });
-              console.log("Direct API call successful:", response.data);
-              toast.success("Booking created successfully!");
+              const bookingData = {
+                property_id: String(propertyId), // Backend expects string ObjectId
+                start_date: formData.startDate,
+                end_date: formData.endDate,
+                guests: Number(formData.guests) || 1
+              };
+
+              console.log("Creating booking with data:", bookingData);
+
+              const response = await api.post(`/api/bookings`, bookingData);
+              
+              console.log("Booking created successfully:", response.data);
+              
+              // Show prominent confirmation message
+              const bookingStatus = response.data.status || "PENDING";
+              const bookingId = response.data.id;
+              const totalPrice = response.data.total_price;
+              
+              // Show success toast with booking details
+              toast.success(
+                `Booking Request Sent!`,
+                {
+                  description: `Your booking request has been sent to the property owner. Booking ID: #${bookingId?.slice(-8)} | Status: ${bookingStatus} | Total: $${totalPrice}. You'll be notified when the owner responds.`,
+                  duration: 8000,
+                }
+              );
+              
+              // Show confirmation alert in the form
+              setSubmitError(""); // Clear any errors
+              
+              // Show success message in a visible way
+              const successMessage = `🎉 Booking Request Sent Successfully!\n\nBooking ID: #${bookingId?.slice(-8)}\nStatus: ${bookingStatus}\nTotal Price: $${totalPrice}\n\nYour request has been sent to the property owner. They will review and respond soon.`;
+              
+              // Use alert for immediate visibility
+              setTimeout(() => {
+                alert(successMessage);
+                if (onBookingSuccess) {
+                  onBookingSuccess(response.data);
+                } else {
+                  navigate("/traveler/trips");
+                }
+              }, 500);
             } catch (error) {
-              console.error("Direct API call failed:", error);
-              toast.error("Failed to create booking");
+              console.error("Booking creation failed:", error);
+              console.error("Error response:", error.response?.data);
+              const errorMessage = error.response?.data?.detail || 
+                                 (Array.isArray(error.response?.data?.detail) 
+                                   ? error.response.data.detail.map(e => e.msg || e).join(", ")
+                                   : error.response?.data?.message) ||
+                                 "Failed to create booking. Please try again.";
+              setSubmitError(errorMessage);
+              toast.error(errorMessage);
+            } finally {
+              setIsSubmitting(false);
             }
           }}
         >

@@ -21,12 +21,12 @@ import { store } from "./store/store";
   ReactDOM.createRoot(document.getElementById("root")).render(
     <React.StrictMode>
       <Provider store={store}>
-        <QueryClientProvider client={queryClient}>
-          <AuthProvider>
-            <RouterProvider router={router} />
-            <Toaster richColors position="top-center" offset={80} />
-          </AuthProvider>
-        </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>
+          <RouterProvider router={router} />
+          <Toaster richColors position="top-center" offset={80} />
+        </AuthProvider>
+      </QueryClientProvider>
       </Provider>
     </React.StrictMode>
   );

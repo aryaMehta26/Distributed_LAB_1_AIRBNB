@@ -16,8 +16,7 @@ export default function EditProperty() {
 
   const updatePropertyMutation = useMutation({
     mutationFn: async (values) => {
-      const ownerId = data?.owner_id || 3; // Use the property's owner_id or default to 3
-      return (await api.put(`/api/properties/${id}?owner_id=${ownerId}`, values)).data;
+      return (await api.put(`/api/properties/${id}`, values)).data;
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["properties"] });

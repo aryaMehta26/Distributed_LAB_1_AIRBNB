@@ -160,18 +160,35 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
       });
       
       // Build payload with only fields the backend accepts
+      // Ensure numeric fields are properly converted and validated
       const payload = {
-        name: values.name,
+        name: values.name?.trim(),
         type: values.type,
-        location: values.location,
-        description: values.description,
-        price: values.price,
-        bedrooms: values.bedrooms,
-        bathrooms: values.bathrooms,
-        amenities: values.amenities,
-        max_guests: values.maxGuests, // Map maxGuests to max_guests for backend
+        location: values.location?.trim(),
+        description: values.description?.trim() || "",
+        price: Number(values.price) || 0,
+        bedrooms: Number(values.bedrooms) || 1,
+        bathrooms: Number(values.bathrooms) || 1,
+        max_guests: Number(values.maxGuests) || 2, // Map maxGuests to max_guests for backend
+        amenities: Array.isArray(values.amenities) ? values.amenities : [],
         photos: validPhotoUrls
       };
+      
+      // Validate required fields before sending
+      if (!payload.name || !payload.type || !payload.location) {
+        toast.error("Please fill in all required fields (name, type, location)");
+        return;
+      }
+      
+      if (payload.price <= 0) {
+        toast.error("Price must be greater than 0");
+        return;
+      }
+      
+      if (payload.bedrooms < 1 || payload.bathrooms < 1 || payload.max_guests < 1) {
+        toast.error("Bedrooms, bathrooms, and max guests must be at least 1");
+        return;
+      }
 
       // Only send availability if it exists as an array with items; otherwise omit
       if (Array.isArray(values.availability) && values.availability.length > 0) {
@@ -187,7 +204,14 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
       
     } catch (error) {
       console.error("Property submission failed:", error);
-      toast.error("Failed to submit form. Please try again.");
+      // Show detailed error message from backend
+      const errorMessage = error.response?.data?.detail || 
+                         (Array.isArray(error.response?.data?.detail) 
+                           ? error.response.data.detail.map(e => e.msg || e).join(", ")
+                           : error.response?.data?.message) ||
+                         "Failed to submit form. Please try again.";
+      console.error("Error details:", error.response?.data);
+      toast.error(errorMessage);
     }
   };
 
