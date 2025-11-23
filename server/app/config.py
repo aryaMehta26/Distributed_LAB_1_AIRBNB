@@ -3,8 +3,13 @@ from dotenv import load_dotenv
 from pathlib import Path
 
 # Load environment variables
+# Try env.local first, then .env
+env_local_path = Path(__file__).parent.parent / 'env.local'
 env_path = Path(__file__).parent.parent / '.env'
-load_dotenv(env_path)
+if env_local_path.exists():
+    load_dotenv(env_local_path)
+else:
+    load_dotenv(env_path)
 
 class Settings:
     # Database - MongoDB
@@ -16,8 +21,15 @@ class Settings:
     # Build MongoDB connection string
     @property
     def MONGODB_CONNECTION_STRING(self):
-        from urllib.parse import quote_plus
-        if self.MONGODB_USER and self.MONGODB_PASSWORD:
+        from urllib.parse import quote_plus, urlparse
+        # If MONGODB_URL already contains credentials, use it as-is
+        if '@' in self.MONGODB_URL:
+            # URL already has credentials, just append database and authSource
+            if '?' in self.MONGODB_URL:
+                return f"{self.MONGODB_URL}&authSource=admin"
+            else:
+                return f"{self.MONGODB_URL}/{self.MONGODB_DB_NAME}?authSource=admin"
+        elif self.MONGODB_USER and self.MONGODB_PASSWORD:
             # Extract host and port from MONGODB_URL
             url_parts = self.MONGODB_URL.replace('mongodb://', '').split('/')
             host_port = url_parts[0] if url_parts else 'localhost:27017'
