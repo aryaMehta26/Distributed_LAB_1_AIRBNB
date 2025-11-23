@@ -1,11 +1,18 @@
 import json
 import os
 from typing import Dict, Any
+from datetime import datetime, date
 from kafka import KafkaProducer
 from kafka.errors import KafkaError
 import logging
 
 logger = logging.getLogger(__name__)
+
+def json_serializer(obj):
+    """Custom JSON serializer for datetime and date objects"""
+    if isinstance(obj, (datetime, date)):
+        return obj.isoformat()
+    raise TypeError(f"Type {type(obj)} not serializable")
 
 class KafkaProducerSingleton:
     _instance = None
@@ -25,7 +32,7 @@ class KafkaProducerSingleton:
             try:
                 self._producer = KafkaProducer(
                     bootstrap_servers=[bootstrap_servers],
-                    value_serializer=lambda v: json.dumps(v).encode('utf-8'),
+                    value_serializer=lambda v: json.dumps(v, default=json_serializer).encode('utf-8'),
                     key_serializer=lambda k: k.encode('utf-8') if k else None,
                     acks='all',  # Wait for all replicas
                     retries=3,
