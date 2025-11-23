@@ -64,21 +64,26 @@ async def create_booking(
         )
     
     # Check availability - find overlapping bookings
+    # Convert date objects to datetime for MongoDB query
+    from datetime import datetime as dt
+    start_datetime = dt.combine(booking_data.start_date, dt.min.time()) if isinstance(booking_data.start_date, date) else booking_data.start_date
+    end_datetime = dt.combine(booking_data.end_date, dt.min.time()) if isinstance(booking_data.end_date, date) else booking_data.end_date
+    
     overlapping = await db[BOOKING_COLLECTION].find_one({
         "property_id": property_id,
         "status": {"$in": ["PENDING", "ACCEPTED"]},
         "$or": [
             {
-                "start_date": {"$lte": booking_data.start_date},
-                "end_date": {"$gte": booking_data.start_date}
+                "start_date": {"$lte": start_datetime},
+                "end_date": {"$gte": start_datetime}
             },
             {
-                "start_date": {"$lte": booking_data.end_date},
-                "end_date": {"$gte": booking_data.end_date}
+                "start_date": {"$lte": end_datetime},
+                "end_date": {"$gte": end_datetime}
             },
             {
-                "start_date": {"$gte": booking_data.start_date},
-                "end_date": {"$lte": booking_data.end_date}
+                "start_date": {"$gte": start_datetime},
+                "end_date": {"$lte": end_datetime}
             }
         ]
     })
