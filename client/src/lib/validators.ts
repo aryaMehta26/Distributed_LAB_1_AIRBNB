@@ -196,9 +196,8 @@ export const propertyEditSchema = z.object({
 
 // Booking schema for reservation requests
 export const bookingSchema = z.object({
-  propertyId: z.number()
-    .int("Property ID must be a valid number")
-    .positive("Property ID must be valid"),
+  propertyId: z.string()
+    .min(1, "Property ID is required"),
   
   startDate: z.string()
     .min(1, "Please select a check-in date"),

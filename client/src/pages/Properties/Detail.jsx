@@ -24,13 +24,14 @@ export default function PropertyDetail(){
   });
 
   // Check if property is in favorites
+  const canManageFavorites = user?.role === "TRAVELER";
   const { data: favorites = [] } = useQuery({
     queryKey: ['favorites', user?.id],
     queryFn: async () => {
-      const response = await api.get(`/api/favorites/?user_id=${user.id}`);
+      const response = await api.get(`/api/favorites`);
       return response.data;
     },
-    enabled: isAuthenticated
+    enabled: isAuthenticated && canManageFavorites
   });
 
   const isFavorite = favorites.some(fav => fav.property_id === id);
@@ -38,10 +39,11 @@ export default function PropertyDetail(){
   // Add/Remove from favorites mutation
   const toggleFavoriteMutation = useMutation({
     mutationFn: async () => {
+      if (!canManageFavorites) return;
       if (isFavorite) {
-        await api.delete(`/api/favorites/${id}?user_id=${user.id}`);
+        await api.delete(`/api/favorites/${id}`);
       } else {
-        await api.post(`/api/favorites/${id}?user_id=${user.id}`);
+        await api.post(`/api/favorites/${id}`);
       }
     },
     onSuccess: () => {
@@ -55,12 +57,17 @@ export default function PropertyDetail(){
   });
 
   const handleToggleFavorite = () => {
+    if (!canManageFavorites) return;
     toggleFavoriteMutation.mutate();
   };
 
   if (!ready) {
     return <div className="min-h-screen bg-white flex items-center justify-center">Loading...</div>;
   }
+
+  const isOwnerViewingOwnProperty =
+    user?.role === "OWNER" &&
+    (data.owner_id === user.id || data.owner?.id === user.id);
 
   if (!user) {
     return <Navigate to="/" replace />;
@@ -115,10 +122,9 @@ export default function PropertyDetail(){
         {/* Four smaller images on the right in 2x2 grid */}
         {(() => {
           const thumbs = (data.photos || []).slice(1, 5);
-          while (thumbs.length < 4) {
-            thumbs.push("https://picsum.photos/seed/placeholder/1200/600");
-          }
-          return thumbs.map((image, index) => {
+          // Only show actual photos, don't fill with stock photos
+          const totalImages = Math.min(thumbs.length, 4);
+          return thumbs.slice(0, 4).map((image, index) => {
             const rounded = index === 0
               ? "md:rounded-tr-xl"
               : index === 1
@@ -147,19 +153,21 @@ export default function PropertyDetail(){
             <div className="mb-6">
               <div className="flex justify-between items-start mb-2">
                 <h1 className="text-3xl font-semibold text-gray-900">{data.name}</h1>
-                <button
-                  onClick={handleToggleFavorite}
-                  disabled={toggleFavoriteMutation.isPending}
-                  className={`p-2 rounded-full transition-colors ${
-                    isFavorite 
-                      ? 'bg-red-100 text-red-600 hover:bg-red-200' 
-                      : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  <svg className="w-6 h-6" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
-                  </svg>
-                </button>
+                {canManageFavorites && (
+                  <button
+                    onClick={handleToggleFavorite}
+                    disabled={toggleFavoriteMutation.isPending}
+                    className={`p-2 rounded-full transition-colors ${
+                      isFavorite 
+                        ? 'bg-red-100 text-red-600 hover:bg-red-200' 
+                        : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                    }`}
+                  >
+                    <svg className="w-6 h-6" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+                    </svg>
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-4 text-gray-600 mb-4">
                 <div className="flex items-center gap-1">
@@ -179,19 +187,27 @@ export default function PropertyDetail(){
             </div>
 
             {/* Host Info */}
-            <div className="border-t border-b py-6 mb-6">
-              <div className="flex items-center gap-4">
-                <img 
-                  src={resolveImageUrl(data.owner?.avatar_url) || "https://picsum.photos/seed/host/100/100"} 
-                  alt="Host"
-                  className="w-12 h-12 rounded-full object-cover"
-                />
-                <div>
-                  <h3 className="font-semibold">Hosted by {data.owner?.name || "Unknown Host"}</h3>
-                  <p className="text-sm text-gray-600">Joined in {data.owner?.created_at ? new Date(data.owner.created_at).getFullYear() : "2020"}</p>
-                </div>
-              </div>
-            </div>
+                  <div className="border-t border-b py-6 mb-6">
+                    <div className="flex items-center gap-4">
+                      {data.owner?.avatar_url ? (
+                        <img 
+                          src={resolveImageUrl(data.owner.avatar_url)} 
+                          alt="Host"
+                          className="w-12 h-12 rounded-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center">
+                          <span className="text-gray-500 font-semibold text-lg">
+                            {data.owner?.name?.charAt(0)?.toUpperCase() || "?"}
+                          </span>
+                        </div>
+                      )}
+                      <div>
+                        <h3 className="font-semibold">Hosted by {data.owner?.name || "Unknown Host"}</h3>
+                        <p className="text-sm text-gray-600">Joined in {data.owner?.created_at ? new Date(data.owner.created_at).getFullYear() : "2020"}</p>
+                      </div>
+                    </div>
+                  </div>
 
             {/* Description */}
             <div className="mb-6">
@@ -216,17 +232,32 @@ export default function PropertyDetail(){
             </div>
           </div>
 
-          {/* Booking Panel */}
+          {/* Booking / Owner Panel */}
           <div className="lg:col-span-1">
             <div className="sticky top-24">
-              <BookingForm 
-                propertyId={id}
-                price={data.price}
-                availability={data.availability || []}
-                onBookingSuccess={(booking) => {
-                  console.log("Booking created:", booking);
-                }}
-              />
+              {!isOwnerViewingOwnProperty ? (
+                <BookingForm 
+                  propertyId={id}
+                  price={data.price}
+                  availability={data.availability || []}
+                  onBookingSuccess={(booking) => {
+                    console.log("Booking created:", booking);
+                  }}
+                />
+              ) : (
+                <div className="card p-6 text-center space-y-3">
+                  <h3 className="text-xl font-semibold text-gray-900">This is your property</h3>
+                  <p className="text-gray-600">
+                    Travelers will see the booking form here. You can manage requests from the Owner dashboard.
+                  </p>
+                  <button
+                    onClick={() => window.location.assign("/owner/dashboard")}
+                    className="btn-primary w-full"
+                  >
+                    Go to Owner Dashboard
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>

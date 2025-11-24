@@ -22,7 +22,7 @@ export default function OwnerProperties(){
     enabled: !!user?.id && ready,
     queryFn: async () => {
       const response = await api.get(`/api/properties?owner_id=${user.id}`);
-      return response.data;
+      return response.data || [];
     }
   });
 

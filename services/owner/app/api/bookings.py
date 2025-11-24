@@ -1,17 +1,23 @@
 """
 Booking API endpoints with MongoDB
 """
+import os
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Query
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
 from typing import List, Optional
-from datetime import date, datetime
+from datetime import datetime
 from app.database import get_db
 from app.models.booking import BOOKING_COLLECTION, BookingStatus, booking_to_dict, create_booking_document, update_booking_document
 from app.models.property import PROPERTY_COLLECTION, property_to_dict
 from app.models.user import USER_COLLECTION, user_to_dict
 from app.schemas.booking import BookingCreate, BookingUpdate, BookingResponse
 from app.utils.auth import get_current_user
+from app.utils.kafka_producer import publish_booking_event
+
+logger = logging.getLogger(__name__)
+BOOKING_STATUS_TOPIC = os.getenv("KAFKA_BOOKING_STATUS_TOPIC", "booking-events")
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 
@@ -112,7 +118,7 @@ async def create_booking(
     traveler_doc = await db[USER_COLLECTION].find_one({"_id": traveler_id})
     
     booking_dict = booking_to_dict(booking_doc)
-    return BookingResponse(
+    response_payload = BookingResponse(
         id=booking_dict["id"],
         property_id=booking_dict["property_id"],
         traveler_id=booking_dict["traveler_id"],
@@ -133,6 +139,30 @@ async def create_booking(
         },
         traveler=user_to_dict(traveler_doc) if traveler_doc else None
     )
+
+    # Publish Kafka event so other services can react to owner decision
+    try:
+        publish_booking_event(
+            topic=BOOKING_STATUS_TOPIC,
+            event_type=f"booking_{booking_update.status.value.lower()}",
+            booking_data={
+                "id": booking_dict["id"],
+                "property_id": booking_dict["property_id"],
+                "traveler_id": booking_dict["traveler_id"],
+                "status": booking_dict["status"],
+                "total_price": booking_dict["total_price"],
+                "start_date": booking_dict["start_date"],
+                "end_date": booking_dict["end_date"],
+                "updated_at": booking_dict["updated_at"],
+                "acted_by": current_user["id"],
+                "actor_role": current_user["role"]
+            },
+            key=booking_dict["id"]
+        )
+    except Exception as exc:
+        logger.warning("Failed to publish booking status event: %s", exc)
+
+    return response_payload
 
 @router.get("", response_model=List[BookingResponse])
 async def get_bookings(

@@ -50,7 +50,20 @@ export default function TravelerDashboard(){
   };
 
   if (bookingsLoading) return <div className="flex justify-center items-center min-h-screen">Loading bookings...</div>;
-  if (error) return <div className="flex justify-center items-center min-h-screen">Error loading bookings: {error.message}</div>;
+  if (error) {
+    console.error("Booking error:", error);
+    return (
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="text-center">
+          <h2 className="text-xl font-semibold text-gray-900 mb-2">Error loading bookings</h2>
+          <p className="text-gray-600">{error.message || "Something went wrong"}</p>
+          <button onClick={() => refetch()} className="mt-4 btn-primary">
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const formatDate = (dateString) => {
     return new Date(dateString).toLocaleDateString('en-US', {

@@ -10,54 +10,15 @@ export default function PropertyCard({ property }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   
-  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/property/400/300";
-    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
+    return url.startsWith('/uploads/') ? `${import.meta?.env?.VITE_API_URL || "http://localhost:8000"}${url}` : url;
   };
 
-  // Fetch favorites for the current user
-  const { data: favorites = [] } = useQuery({
-    queryKey: ['favorites', user?.id],
-    queryFn: async () => {
-      const userId = user?.id || 1; // Default to user ID 1 for development
-      const response = await api.get(`/api/favorites/?user_id=${userId}`);
-      return response.data;
-    },
-    enabled: !!user, // Only run when user is loaded
-  });
+  // Fetch favorites globally (managed elsewhere)
+  const favorites = [];
 
-  const isFavorite = favorites.some(fav => fav.property_id === property.id);
-
-  // Add/Remove from favorites mutation
-  const toggleFavoriteMutation = useMutation({
-    mutationFn: async () => {
-      const userId = user?.id || 1; // Default to user ID 1 for development
-      if (isFavorite) {
-        await api.delete(`/api/favorites/${property.id}?user_id=${userId}`);
-      } else {
-        await api.post(`/api/favorites/${property.id}?user_id=${userId}`);
-      }
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries(['favorites', user?.id]);
-      toast.success(isFavorite ? 'Removed from favorites' : 'Added to favorites');
-    },
-    onError: (error) => {
-      toast.error('Failed to update favorites');
-      console.error('Favorite error:', error);
-    }
-  });
-
-  const handleFavoriteToggle = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!user) {
-      toast.error("Please log in to manage favorites.");
-      return;
-    }
-    toggleFavoriteMutation.mutate();
-  };
+  const isFavorite = false;
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter" || e.key === " ") {

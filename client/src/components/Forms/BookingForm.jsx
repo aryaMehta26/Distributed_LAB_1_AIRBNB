@@ -19,16 +19,20 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const { register, handleSubmit, formState: { errors }, watch, setError, clearErrors } = useForm({
+  const { register, handleSubmit, formState: { errors }, watch, setValue, clearErrors } = useForm({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
-      propertyId: propertyId,
+      propertyId: String(propertyId),
       startDate: "",
       endDate: "",
       guests: 1
     },
     mode: "onChange" // Enable real-time validation
   });
+
+  useEffect(() => {
+    setValue("propertyId", propertyId);
+  }, [propertyId, setValue]);
 
   const watchedStartDate = watch("startDate");
   const watchedEndDate = watch("endDate");
@@ -69,74 +73,52 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
   }, [watchedStartDate, watchedEndDate, clearErrors]);
 
   const onSubmit = async (data) => {
-    console.log("Form submitted with data:", data);
-    
-    // Temporarily disabled login check for testing
-    // if (!user) {
-    //   toast.error("Please log in to make a reservation");
-    //   navigate("/login");
-    //   return;
-    // }
+    if (!user) {
+      toast.error("Please log in to make a reservation");
+      navigate("/login");
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError("");
     
     try {
-      console.log("Making API request to create booking...");
-      const response = await api.post(`/api/bookings`, {
-        property_id: String(propertyId), // Backend expects string ObjectId
+      const bookingData = {
+        property_id: String(propertyId),
         start_date: data.startDate,
         end_date: data.endDate,
-        guests: Number(data.guests)
-      });
+        guests: Number(data.guests) || 1
+      };
+
+      const response = await api.post(`/api/bookings`, bookingData);
       
-      console.log("Booking created successfully:", response.data);
       toast.success("Booking created successfully! Your request is pending host approval.");
-      
-      // Show confirmation modal
-      const confirmationModal = document.createElement('div');
-      confirmationModal.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
-      confirmationModal.innerHTML = `
-        <div class="bg-white rounded-lg p-8 max-w-md mx-4 text-center">
-          <div class="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <svg class="w-8 h-8 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
-            </svg>
-          </div>
-          <h3 class="text-xl font-semibold text-gray-900 mb-2">Booking Confirmed!</h3>
-          <p class="text-gray-600 mb-4">Your reservation request has been sent to the host. You'll receive a confirmation once they approve your booking.</p>
-          <div class="bg-gray-50 rounded-lg p-4 mb-6">
-            <p class="text-sm text-gray-600">Booking ID: #${response.data.id}</p>
-            <p class="text-sm text-gray-600">Status: Pending Host Approval</p>
-            <p class="text-sm text-gray-600">Total: $${response.data.total_price}</p>
-          </div>
-          <button onclick="this.closest('.fixed').remove()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg transition-colors">
-            View My Bookings
-          </button>
-        </div>
-      `;
-      
-      // Add click handler for "View My Bookings" button
-      confirmationModal.querySelector('button').addEventListener('click', () => {
-        window.location.href = '/traveler/dashboard';
-      });
-      
-      document.body.appendChild(confirmationModal);
-      
-      // Auto-remove modal after 5 seconds
-      setTimeout(() => {
-        if (confirmationModal.parentNode) {
-          confirmationModal.remove();
-        }
-      }, 5000);
       
       if (onBookingSuccess) {
         onBookingSuccess(response.data);
+      } else {
+        // Navigate to trips page after a short delay
+        setTimeout(() => {
+          navigate("/traveler/trips");
+        }, 1500);
       }
     } catch (error) {
       console.error("Booking failed:", error);
       console.error("Error response:", error.response?.data);
-      const errorMessage = error.response?.data?.message || "Failed to create booking. Please try again.";
+      
+      const errorDetail = error.response?.data?.detail;
+      let errorMessage = "Failed to create booking. Please try again.";
+      
+      if (typeof errorDetail === 'string') {
+        errorMessage = errorDetail;
+      } else if (Array.isArray(errorDetail)) {
+        errorMessage = errorDetail.map(e => e.msg || e.loc?.join('.') || String(e)).join(', ');
+      } else if (errorDetail) {
+        errorMessage = String(errorDetail);
+      } else if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      }
+      
       setSubmitError(errorMessage);
       toast.error(errorMessage);
     } finally {
@@ -176,9 +158,11 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         </div>
       </div>
 
-      <form className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         {/* Submission Error Alert */}
-        <FormAlert type="error">{submitError}</FormAlert>
+        {submitError && (
+          <FormAlert type="error">{submitError}</FormAlert>
+        )}
 
         {/* Date Range */}
         <div className="grid grid-cols-2 gap-4">
@@ -262,92 +246,7 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         <SubmitButton
           type="submit"
           isLoading={isSubmitting}
-          disabled={!isFormValid()}
-          onClick={async (e) => {
-            e.preventDefault(); // Prevent default form submission
-            e.stopPropagation();
-            
-            console.log("Reserve button clicked!");
-            console.log("Form valid:", isFormValid());
-            console.log("Form data:", { watchedStartDate, watchedEndDate, watchedGuests });
-            
-            if (!isFormValid()) {
-              toast.error("Please fill in all required fields");
-              return;
-            }
-
-            // Get form values
-            const formData = {
-              startDate: watchedStartDate,
-              endDate: watchedEndDate,
-              guests: watchedGuests
-            };
-
-            if (!formData.startDate || !formData.endDate || !formData.guests) {
-              toast.error("Please fill in all required fields");
-              return;
-            }
-
-            setIsSubmitting(true);
-            setSubmitError("");
-
-            try {
-              const bookingData = {
-                property_id: String(propertyId), // Backend expects string ObjectId
-                start_date: formData.startDate,
-                end_date: formData.endDate,
-                guests: Number(formData.guests) || 1
-              };
-
-              console.log("Creating booking with data:", bookingData);
-
-              const response = await api.post(`/api/bookings`, bookingData);
-              
-              console.log("Booking created successfully:", response.data);
-              
-              // Show prominent confirmation message
-              const bookingStatus = response.data.status || "PENDING";
-              const bookingId = response.data.id;
-              const totalPrice = response.data.total_price;
-              
-              // Show success toast with booking details
-              toast.success(
-                `Booking Request Sent!`,
-                {
-                  description: `Your booking request has been sent to the property owner. Booking ID: #${bookingId?.slice(-8)} | Status: ${bookingStatus} | Total: $${totalPrice}. You'll be notified when the owner responds.`,
-                  duration: 8000,
-                }
-              );
-              
-              // Show confirmation alert in the form
-              setSubmitError(""); // Clear any errors
-              
-              // Show success message in a visible way
-              const successMessage = `🎉 Booking Request Sent Successfully!\n\nBooking ID: #${bookingId?.slice(-8)}\nStatus: ${bookingStatus}\nTotal Price: $${totalPrice}\n\nYour request has been sent to the property owner. They will review and respond soon.`;
-              
-              // Use alert for immediate visibility
-              setTimeout(() => {
-                alert(successMessage);
-                if (onBookingSuccess) {
-                  onBookingSuccess(response.data);
-                } else {
-                  navigate("/traveler/trips");
-                }
-              }, 500);
-            } catch (error) {
-              console.error("Booking creation failed:", error);
-              console.error("Error response:", error.response?.data);
-              const errorMessage = error.response?.data?.detail || 
-                                 (Array.isArray(error.response?.data?.detail) 
-                                   ? error.response.data.detail.map(e => e.msg || e).join(", ")
-                                   : error.response?.data?.message) ||
-                                 "Failed to create booking. Please try again.";
-              setSubmitError(errorMessage);
-              toast.error(errorMessage);
-            } finally {
-              setIsSubmitting(false);
-            }
-          }}
+          disabled={!isFormValid() || isSubmitting}
         >
           Reserve
         </SubmitButton>

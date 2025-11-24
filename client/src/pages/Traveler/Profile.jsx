@@ -125,11 +125,16 @@ export default function TravelerProfile() {
       toast.error('Failed to upload avatar, but other changes will be saved');
     }
 
-    // Remove empty values
+    // Handle empty values - keep empty arrays, convert empty strings to null
     Object.keys(profileData).forEach(key => {
-      if (profileData[key] === '' || profileData[key] === null || (Array.isArray(profileData[key]) && profileData[key].length === 0)) {
-        delete profileData[key];
+      if (profileData[key] === '') {
+        if (key === 'languages') {
+          profileData[key] = []; // Keep empty array for languages
+        } else {
+          profileData[key] = null; // Set to null for other optional fields
+        }
       }
+      // Don't delete null values - they should be sent to clear fields
     });
 
     updateProfileMutation.mutate(profileData);

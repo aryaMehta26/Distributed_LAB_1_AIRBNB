@@ -31,7 +31,15 @@ async def signup(user_data: UserCreate, db: AsyncIOMotorDatabase = Depends(get_d
         "name": user_data.name,
         "role": user_data.role,
         "password_hash": hashed_password,
-        "languages": user_data.languages if hasattr(user_data, 'languages') and user_data.languages else []
+        # Optional profile fields captured during signup
+        "phone": user_data.phone,
+        "about": user_data.about,
+        "city": user_data.city,
+        "state": user_data.state,
+        "country": user_data.country,
+        "languages": user_data.languages or [],
+        "gender": user_data.gender,
+        "avatar_url": None,
     })
     
     # Insert user into MongoDB

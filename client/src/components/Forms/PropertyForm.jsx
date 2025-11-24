@@ -7,6 +7,12 @@ import { toast } from "sonner";
 import { Plus, X, Calendar, MapPin, DollarSign, Users, Bed, Bath, Wifi, Car, Coffee, Utensils, Tv, Snowflake } from "lucide-react";
 
 const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) => {
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+  const resolvePhotoUrl = (url) => {
+    if (!url) return "";
+    return url.startsWith("/uploads/") ? `${API_BASE}${url}` : url;
+  };
+
   const { register, handleSubmit, formState: { errors, isSubmitting }, setValue, watch, control, reset } = useForm({
     // Use the more-permissive schema for both create and edit to avoid blocking on uploads/date formats
     resolver: zodResolver(propertyEditSchema),
@@ -54,7 +60,7 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
         photos: initial.photos || [],
         availability: initial.availability || []
       });
-      setPhotoPreviews(initial.photos || []);
+      setPhotoPreviews((initial.photos || []).map(resolvePhotoUrl));
       setSelectedFiles([]);
       if (fileInputRef.current) {
         fileInputRef.current.value = "";
@@ -204,12 +210,21 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
       
     } catch (error) {
       console.error("Property submission failed:", error);
-      // Show detailed error message from backend
-      const errorMessage = error.response?.data?.detail || 
-                         (Array.isArray(error.response?.data?.detail) 
-                           ? error.response.data.detail.map(e => e.msg || e).join(", ")
-                           : error.response?.data?.message) ||
-                         "Failed to submit form. Please try again.";
+      const detail = error.response?.data?.detail;
+      let errorMessage = error.response?.data?.message || "Failed to submit form. Please try again.";
+      if (Array.isArray(detail)) {
+        errorMessage = detail
+          .map((item) => {
+            if (typeof item === "string") return item;
+            if (item?.msg) return item.msg;
+            return JSON.stringify(item);
+          })
+          .join(", ");
+      } else if (typeof detail === "string") {
+        errorMessage = detail;
+      } else if (detail && typeof detail === "object") {
+        errorMessage = JSON.stringify(detail);
+      }
       console.error("Error details:", error.response?.data);
       toast.error(errorMessage);
     }
@@ -506,7 +521,7 @@ const PropertyForm = ({ initial = {}, onSubmit, onCancel, isEditing = false }) =
                 {photoPreviews.map((preview, index) => (
                   <div key={index} className="relative group">
                     <img
-                      src={preview}
+                      src={preview || "https://via.placeholder.com/300x200?text=Photo"}
                       alt={`Property photo ${index + 1}`}
                       className="w-full h-32 object-cover rounded-lg"
                     />

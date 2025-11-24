@@ -10,6 +10,30 @@ export default function AddProperty() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
+  const formatErrorMessage = (error) => {
+    const detail = error?.response?.data?.detail;
+    if (Array.isArray(detail)) {
+      return detail
+        .map((item) => {
+          if (typeof item === "string") return item;
+          if (item?.msg) return item.msg;
+          return JSON.stringify(item);
+        })
+        .join(", ");
+    }
+    if (typeof detail === "string") {
+      return detail;
+    }
+    if (detail && typeof detail === "object") {
+      return JSON.stringify(detail);
+    }
+    return (
+      error?.response?.data?.message ||
+      error?.message ||
+      "Failed to create property. Please try again."
+    );
+  };
+
   const createPropertyMutation = useMutation({
     mutationFn: async (values) => (await api.post(`/api/properties/`, values)).data,
     onSuccess: (data) => {
@@ -19,7 +43,7 @@ export default function AddProperty() {
     },
     onError: (error) => {
       console.error("Property creation failed:", error);
-      const errorMessage = error.response?.data?.detail || error.response?.data?.message || "Failed to create property. Please try again.";
+      const errorMessage = formatErrorMessage(error);
       console.error("Error details:", error.response?.data);
       toast.error(errorMessage);
     }

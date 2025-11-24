@@ -51,9 +51,30 @@ async def health_check():
         "database": "connected" if is_connected else "disconnected"
     }
 
-# Shutdown event
+# Startup / shutdown hooks
+@app.on_event("startup")
+async def startup_event():
+    """Start Kafka booking status consumer so traveler state stays in sync."""
+    try:
+        from app.utils.kafka_consumer import get_booking_status_consumer
+
+        consumer = get_booking_status_consumer()
+        consumer.start()
+        print("✅ Booking status consumer started")
+    except Exception as exc:
+        print(f"⚠️ Failed to start booking status consumer: {exc}")
+        print("   Continuing without Kafka status sync.")
+
+
 @app.on_event("shutdown")
 async def shutdown_event():
+    try:
+        from app.utils.kafka_consumer import get_booking_status_consumer
+
+        consumer = get_booking_status_consumer()
+        consumer.stop()
+    except Exception:
+        pass
     await close_mongodb_connection()
 
 # Global exception handler

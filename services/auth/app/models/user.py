@@ -58,8 +58,15 @@ def create_user_document(user_data: Dict[str, Any]) -> Dict[str, Any]:
 def update_user_document(existing: Dict[str, Any], updates: Dict[str, Any]) -> Dict[str, Any]:
     """Update user document with new values"""
     updated = existing.copy()
+    # Fields that can be set to None to clear them
+    clearable_fields = ['phone', 'about', 'city', 'state', 'country', 'languages', 'gender', 'avatar_url']
+    
     for key, value in updates.items():
-        if value is not None:
+        # Always update if the key is in updates (even if None for clearable fields)
+        if key in clearable_fields:
+            updated[key] = value  # Allow None to clear the field
+        elif value is not None:
             updated[key] = value
+    
     updated["updated_at"] = datetime.utcnow()
     return updated

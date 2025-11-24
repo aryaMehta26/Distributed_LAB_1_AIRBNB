@@ -43,6 +43,16 @@ const amenities = [
   'Garden', 'Patio', 'BBQ Grill', 'Security System', 'Elevator'
 ];
 
+const languages = [
+  'English', 'Spanish', 'French', 'German', 'Italian', 'Portuguese', 
+  'Russian', 'Chinese', 'Japanese', 'Korean', 'Arabic', 'Hindi', 
+  'Dutch', 'Swedish', 'Norwegian', 'Danish', 'Finnish', 'Polish',
+  'Czech', 'Hungarian', 'Greek', 'Turkish', 'Hebrew', 'Thai',
+  'Vietnamese', 'Indonesian', 'Malay', 'Tagalog', 'Swahili', 'Other'
+];
+
+const genders = ['Male', 'Female', 'Non-binary', 'Prefer not to say', 'Other'];
+
 export default function OwnerProfile() {
   const [isEditing, setIsEditing] = useState(false);
   const [selectedFile, setSelectedFile] = useState(null);
@@ -105,13 +115,13 @@ export default function OwnerProfile() {
 
     const profileData = {
       name: formData.get('name'),
-      phone: formData.get('phone'),
-      about: formData.get('about'),
-      city: formData.get('city'),
-      state: formData.get('state'),
-      country: formData.get('country'),
-      location: formData.get('location'),
-      contact_info: formData.get('contact_info')
+      phone: formData.get('phone') || null,
+      about: formData.get('about') || null,
+      city: formData.get('city') || null,
+      state: formData.get('state') || null,
+      country: formData.get('country') || null,
+      languages: formData.getAll('languages') || [],
+      gender: formData.get('gender') || null
     };
 
     // If a new avatar file is selected, upload it first
@@ -124,10 +134,14 @@ export default function OwnerProfile() {
       console.warn('Avatar upload failed, saving other profile fields', e);
     }
 
-    // Remove empty values
+    // Handle empty strings - convert to null for optional fields, keep empty arrays
     Object.keys(profileData).forEach(key => {
-      if (profileData[key] === '' || profileData[key] === null) {
-        delete profileData[key];
+      if (profileData[key] === '') {
+        if (key === 'languages') {
+          profileData[key] = []; // Keep empty array for languages
+        } else {
+          profileData[key] = null; // Set to null for other optional fields
+        }
       }
     });
 
@@ -354,18 +368,44 @@ export default function OwnerProfile() {
                       </div>
                     </div>
 
-                    {/* Contact Information */}
+                    {/* Languages */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Contact Information
+                        Languages I Speak
                       </label>
-                      <textarea
-                        name="contact_info"
-                        rows={3}
-                        defaultValue={profile?.contact_info || ''}
-                        placeholder="Additional contact details, emergency contacts, etc."
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        {languages.map(language => (
+                          <label key={language} className="flex items-center">
+                            <input
+                              type="checkbox"
+                              name="languages"
+                              value={language}
+                              defaultChecked={profile?.languages?.includes(language) || false}
+                              className="mr-2 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                            />
+                            <span className="text-sm text-gray-700">{language}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Gender */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Gender
+                      </label>
+                      <select
+                        name="gender"
+                        defaultValue={profile?.gender || ''}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      />
+                      >
+                        <option value="">Select Gender</option>
+                        {genders.map(gender => (
+                          <option key={gender} value={gender}>
+                            {gender}
+                          </option>
+                        ))}
+                      </select>
                     </div>
                   </form>
                 ) : (
@@ -393,19 +433,24 @@ export default function OwnerProfile() {
                           {[profile?.city, profile?.state, profile?.country].filter(Boolean).join(', ') || 'Not provided'}
                         </p>
                       </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-500 mb-1">Languages</label>
+                        <p className="text-lg text-gray-900">
+                          {profile?.languages?.length > 0 ? profile.languages.join(', ') : 'Not specified'}
+                        </p>
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-500 mb-1">Gender</label>
+                        <p className="text-lg text-gray-900">{profile?.gender || 'Not specified'}</p>
+                      </div>
                     </div>
 
                     {profile?.about && (
                       <div>
                         <label className="block text-sm font-medium text-gray-500 mb-1">About Your Hosting</label>
                         <p className="text-lg text-gray-900">{profile.about}</p>
-                      </div>
-                    )}
-
-                    {profile?.contact_info && (
-                      <div>
-                        <label className="block text-sm font-medium text-gray-500 mb-1">Contact Information</label>
-                        <p className="text-lg text-gray-900">{profile.contact_info}</p>
                       </div>
                     )}
                   </div>

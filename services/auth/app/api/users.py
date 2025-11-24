@@ -4,6 +4,7 @@ User profile API endpoints with MongoDB
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from bson import ObjectId
+from datetime import datetime
 from app.database import get_db
 from app.models.user import USER_COLLECTION, user_to_dict, update_user_document
 from app.schemas.user import UserProfile, UserUpdate
@@ -17,8 +18,15 @@ async def get_traveler_profile(
     db: AsyncIOMotorDatabase = Depends(get_db)
 ):
     """Get traveler profile"""
-    # User data is already in current_traveler dict from auth
-    return UserProfile(**current_traveler)
+    # Fetch full user document from database to get all fields
+    user_id = ObjectId(current_traveler["id"])
+    user_doc = await db[USER_COLLECTION].find_one({"_id": user_id})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    return UserProfile(**user_to_dict(user_doc))
 
 @router.put("/api/traveler/profile", response_model=UserProfile)
 async def update_traveler_profile(
@@ -37,17 +45,17 @@ async def update_traveler_profile(
             detail="User not found"
         )
     
-    # Prepare update data
+    # Prepare update data - include all fields that are set
     update_data = profile_data.dict(exclude_unset=True)
     
-    # Update user document
-    updated_doc = update_user_document(user_doc, update_data)
-    
-    # Update in MongoDB
-    await db[USER_COLLECTION].update_one(
-        {"_id": user_id},
-        {"$set": updated_doc}
-    )
+    # Add updated_at timestamp
+    if update_data:
+        update_data["updated_at"] = datetime.utcnow()
+        # Update in MongoDB - directly set the fields from update_data
+        await db[USER_COLLECTION].update_one(
+            {"_id": user_id},
+            {"$set": update_data}
+        )
     
     # Fetch updated user
     updated_user = await db[USER_COLLECTION].find_one({"_id": user_id})
@@ -59,8 +67,15 @@ async def get_owner_profile(
     db: AsyncIOMotorDatabase = Depends(get_db)
 ):
     """Get owner profile"""
-    # User data is already in current_owner dict from auth
-    return UserProfile(**current_owner)
+    # Fetch full user document from database to get all fields
+    user_id = ObjectId(current_owner["id"])
+    user_doc = await db[USER_COLLECTION].find_one({"_id": user_id})
+    if not user_doc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    return UserProfile(**user_to_dict(user_doc))
 
 @router.put("/api/owner/profile", response_model=UserProfile)
 async def update_owner_profile(
@@ -79,17 +94,17 @@ async def update_owner_profile(
             detail="User not found"
         )
     
-    # Prepare update data
+    # Prepare update data - include all fields that are set
     update_data = profile_data.dict(exclude_unset=True)
     
-    # Update user document
-    updated_doc = update_user_document(user_doc, update_data)
-    
-    # Update in MongoDB
-    await db[USER_COLLECTION].update_one(
-        {"_id": user_id},
-        {"$set": updated_doc}
-    )
+    # Add updated_at timestamp
+    if update_data:
+        update_data["updated_at"] = datetime.utcnow()
+        # Update in MongoDB - directly set the fields from update_data
+        await db[USER_COLLECTION].update_one(
+            {"_id": user_id},
+            {"$set": update_data}
+        )
     
     # Fetch updated user
     updated_user = await db[USER_COLLECTION].find_one({"_id": user_id})
