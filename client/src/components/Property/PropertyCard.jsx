@@ -9,16 +9,52 @@ export default function PropertyCard({ property }) {
   const [imageLoaded, setImageLoaded] = useState(false);
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  
+  const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
+
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/property/400/300";
-    return url.startsWith('/uploads/') ? `${import.meta?.env?.VITE_API_URL || "http://localhost:8000"}${url}` : url;
+    return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
 
-  // Fetch favorites globally (managed elsewhere)
-  const favorites = [];
+  const canUseFavorites = !!user;
+  const { data: favorites = [] } = useQuery({
+    queryKey: ['favorites', user?.id],
+    queryFn: async () => {
+      const response = await api.get(`/api/favorites`);
+      return response.data;
+    },
+    enabled: canUseFavorites,
+  });
 
-  const isFavorite = false;
+  const isFavorite = favorites.some(fav => fav.property_id === property.id);
+
+  const toggleFavoriteMutation = useMutation({
+    mutationFn: async () => {
+      if (isFavorite) {
+        await api.delete(`/api/favorites/${property.id}`);
+      } else {
+        await api.post(`/api/favorites/${property.id}`);
+      }
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries(['favorites', user?.id]);
+      toast.success(isFavorite ? 'Removed from favorites' : 'Added to favorites');
+    },
+    onError: (error) => {
+      toast.error('Failed to update favorites');
+      console.error('Favorite error:', error);
+    }
+  });
+
+  const handleFavoriteToggle = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!user) {
+      toast.error("Please log in to manage favorites.");
+      return;
+    }
+    toggleFavoriteMutation.mutate();
+  };
 
   const handleKeyDown = (e) => {
     if (e.key === "Enter" || e.key === " ") {

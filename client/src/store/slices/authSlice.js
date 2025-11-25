@@ -22,13 +22,13 @@ export const loginUser = createAsyncThunk(
         email: credentials.email,
         password: credentials.password,
       });
-      
+
       console.log(' Login successful:', response.data);
       const { access_token, user: userData } = response.data;
-      
+
       // Set token in axios headers for future requests
       api.defaults.headers.common['Authorization'] = `Bearer ${access_token}`;
-      
+
       return { token: access_token, user: userData };
     } catch (error) {
       console.error('Login error:', error);
@@ -66,10 +66,10 @@ export const logoutUser = createAsyncThunk(
       // Even if logout API fails, we still want to clear local state
       console.error('Logout API call failed:', error);
     }
-    
+
     // Clear token from axios headers
     delete api.defaults.headers.common['Authorization'];
-    
+
     return null;
   }
 );
@@ -81,18 +81,18 @@ export const checkAuth = createAsyncThunk(
     try {
       // Try to get token from localStorage first
       const savedToken = localStorage.getItem('token');
-      
+
       if (!savedToken) {
         return null;
       }
-      
+
       // Set token in axios headers
       api.defaults.headers.common['Authorization'] = `Bearer ${savedToken}`;
-      
+
       // Verify token by calling /api/auth/me
       const response = await api.get('/api/auth/me');
       const userData = response.data;
-      
+
       return { token: savedToken, user: userData };
     } catch (error) {
       // Token is invalid, clear it
@@ -142,7 +142,7 @@ const authSlice = createSlice({
         state.isAuthenticated = true;
         state.role = action.payload.user.role;
         state.error = null;
-        
+
         // Also store in localStorage for persistence
         localStorage.setItem('token', action.payload.token);
         localStorage.setItem('user', JSON.stringify(action.payload.user));
@@ -162,10 +162,20 @@ const authSlice = createSlice({
         state.loading = true;
         state.error = null;
       })
-      .addCase(signupUser.fulfilled, (state) => {
+      .addCase(signupUser.fulfilled, (state, action) => {
         state.loading = false;
+        state.user = action.payload.user;
+        state.token = action.payload.access_token;
+        state.isAuthenticated = true;
+        state.role = action.payload.user.role;
         state.error = null;
-        // Note: Signup doesn't auto-login, user needs to login separately
+
+        // Auto-login: store in localStorage
+        localStorage.setItem('token', action.payload.access_token);
+        localStorage.setItem('user', JSON.stringify(action.payload.user));
+
+        // Set token in axios headers
+        api.defaults.headers.common['Authorization'] = `Bearer ${action.payload.access_token}`;
       })
       .addCase(signupUser.rejected, (state, action) => {
         state.loading = false;
@@ -184,7 +194,7 @@ const authSlice = createSlice({
         state.isAuthenticated = false;
         state.role = null;
         state.error = null;
-        
+
         // Clear localStorage
         localStorage.removeItem('token');
         localStorage.removeItem('user');
@@ -209,7 +219,7 @@ const authSlice = createSlice({
       .addCase(checkAuth.fulfilled, (state, action) => {
         state.loading = false;
         state.ready = true;
-        
+
         if (action.payload) {
           state.user = action.payload.user;
           state.token = action.payload.token;

@@ -1,13 +1,14 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useSelector } from 'react-redux';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { aiApi } from '../../lib/api';  // Changed from 'api' to 'aiApi'
-import { 
-  X, 
-  MapPin, 
-  Clock, 
-  DollarSign, 
-  Users, 
-  Heart, 
+import {
+  X,
+  MapPin,
+  Clock,
+  DollarSign,
+  Users,
+  Heart,
   Star,
   Calendar,
   Utensils,
@@ -21,12 +22,32 @@ import {
 } from 'lucide-react';
 
 export default function AgentDrawer({ isOpen, onClose }) {
+  const { travelerBookings } = useSelector((state) => state.booking);
   const [userQuery, setUserQuery] = useState('');
   const [bookingContext, setBookingContext] = useState({
     dates: '2024-01-15 to 2024-01-17',
     location: 'San Francisco, CA',
     party_type: 'family'
   });
+
+  // Update booking context when bookings change
+  useEffect(() => {
+    if (travelerBookings && travelerBookings.length > 0) {
+      // Get the most recent booking (assuming last item is newest, or sort by date)
+      const latestBooking = [...travelerBookings].sort((a, b) =>
+        new Date(b.created_at) - new Date(a.created_at)
+      )[0];
+
+      if (latestBooking && latestBooking.property) {
+        setBookingContext({
+          dates: `${latestBooking.start_date} to ${latestBooking.end_date}`,
+          location: latestBooking.property.location || latestBooking.property.city || 'San Francisco, CA',
+          party_type: 'family' // Could be derived from guests count
+        });
+      }
+    }
+  }, [travelerBookings]);
+
   const [preferences, setPreferences] = useState({
     budget: 'medium',
     interests: ['food', 'culture', 'outdoor'],
@@ -52,7 +73,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
       setError(null);
       try {
         let message, context;
-        
+
         if (typeof messageOrObject === 'string') {
           message = messageOrObject;
           context = { bookingContext, preferences };
@@ -60,7 +81,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
           message = messageOrObject.message;
           context = messageOrObject.context || { bookingContext, preferences };
         }
-        
+
         const response = await aiApi.post('/agent/concierge/chat', {
           message: message,
           context: context,
@@ -80,7 +101,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
         setMessages((prev) => [...prev, { role: 'assistant', content: data.message }]);
       }
       setConciergeData(data);
-      
+
       // Extract location from response message for future context
       if (data.message && data.message.includes('in ')) {
         const locationMatch = data.message.match(/in ([^.]*)/);
@@ -129,14 +150,14 @@ export default function AgentDrawer({ isOpen, onClose }) {
     if (!userQuery.trim()) {
       return;
     }
-    
+
     try {
       const msg = userQuery.trim();
       const lower = msg.toLowerCase();
 
       const wantsStructured = [
-        'itinerary','plan','schedule','day by day','restaurants','restaurant','food',
-        'activities','attractions','events','packing','checklist','weather'
+        'itinerary', 'plan', 'schedule', 'day by day', 'restaurants', 'restaurant', 'food',
+        'activities', 'attractions', 'events', 'packing', 'checklist', 'weather'
       ].some(k => lower.includes(k));
 
       if (wantsStructured) {
@@ -184,11 +205,11 @@ export default function AgentDrawer({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-40 overflow-hidden">
       {/* Backdrop */}
-      <div 
+      <div
         className="absolute inset-0 bg-black bg-opacity-50 transition-opacity duration-300"
         onClick={onClose}
       />
-      
+
       {/* Drawer */}
       <div className="absolute right-0 top-0 h-full w-full max-w-2xl bg-white shadow-2xl transform transition-transform duration-300">
         <div className="flex flex-col h-full">
@@ -203,13 +224,13 @@ export default function AgentDrawer({ isOpen, onClose }) {
                 <p className="text-red-100 text-sm">Your personal travel assistant</p>
               </div>
             </div>
-          <button 
-            onClick={onClose} 
+            <button
+              onClick={onClose}
               className="text-white hover:text-red-200 transition-colors"
-          >
+            >
               <X className="w-6 h-6" />
-          </button>
-        </div>
+            </button>
+          </div>
 
           {/* Content */}
           <div className="flex-1 overflow-y-auto">
@@ -251,22 +272,22 @@ export default function AgentDrawer({ isOpen, onClose }) {
 
                 {/* Assistant formatted response (itinerary-style) */}
                 {conciergeData ? (
-                <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
-                  <h3 className="font-semibold text-gray-900 mb-2">Your Personalized Itinerary</h3>
-                  <div className="text-gray-700 text-sm whitespace-pre-line">
-                    {conciergeData.message}
-                  </div>
-                  {conciergeData.suggestions && (
-                    <div className="mt-3 pt-3 border-t border-blue-200">
-                      <p className="text-xs font-medium text-gray-600 mb-2">Suggestions:</p>
-                      <ul className="text-xs text-gray-600 list-disc list-inside space-y-1">
-                        {conciergeData.suggestions.map((suggestion, index) => (
-                          <li key={index}>{suggestion}</li>
-                        ))}
-                      </ul>
+                  <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-4">
+                    <h3 className="font-semibold text-gray-900 mb-2">Your Personalized Itinerary</h3>
+                    <div className="text-gray-700 text-sm whitespace-pre-line">
+                      {conciergeData.message}
                     </div>
-                  )}
-                </div>
+                    {conciergeData.suggestions && (
+                      <div className="mt-3 pt-3 border-t border-blue-200">
+                        <p className="text-xs font-medium text-gray-600 mb-2">Suggestions:</p>
+                        <ul className="text-xs text-gray-600 list-disc list-inside space-y-1">
+                          {conciergeData.suggestions.map((suggestion, index) => (
+                            <li key={index}>{suggestion}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 ) : null}
 
                 {/* Structured Sections: Restaurants, Activities, Events */}
@@ -279,7 +300,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
                         <h4 className="text-sm font-semibold text-gray-900">Restaurant recommendations</h4>
                       </div>
                       <div className="space-y-2">
-                        {(planData.restaurant_recommendations || []).slice(0,5).map((r, idx) => (
+                        {(planData.restaurant_recommendations || []).slice(0, 5).map((r, idx) => (
                           <div key={idx} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
                             <div>
                               <p className="text-sm font-medium text-gray-900">{r.name}</p>
@@ -301,7 +322,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
                         <h4 className="text-sm font-semibold text-gray-900">Top activities & attractions</h4>
                       </div>
                       <div className="space-y-2">
-                        {(planData.activity_cards || []).slice(0,6).map((a, idx) => (
+                        {(planData.activity_cards || []).slice(0, 6).map((a, idx) => (
                           <ActivityCard key={idx} activity={a} />
                         ))}
                       </div>
@@ -315,7 +336,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
                           <h4 className="text-sm font-semibold text-gray-900">Local events</h4>
                         </div>
                         <div className="space-y-2">
-                          {planData.local_events.slice(0,4).map((e, idx) => (
+                          {planData.local_events.slice(0, 4).map((e, idx) => (
                             <div key={idx} className="p-2 bg-gray-50 rounded-lg">
                               <p className="text-sm font-medium text-gray-900">{e.name}</p>
                               <p className="text-xs text-gray-600">{e.date} • {e.time} • {e.location}</p>
@@ -339,7 +360,7 @@ export default function AgentDrawer({ isOpen, onClose }) {
                 value={userQuery}
                 onChange={(e) => setUserQuery(e.target.value)}
                 onKeyPress={handleKeyPress}
-                    onKeyDown={handleKeyDown}
+                onKeyDown={handleKeyDown}
                 placeholder="Ask me anything about your trip..."
                 className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-transparent"
               />

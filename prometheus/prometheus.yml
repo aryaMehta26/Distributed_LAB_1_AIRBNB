@@ -1,0 +1,38 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Kafka metrics (via JMX exporter)
+  - job_name: 'kafka'
+    static_configs:
+      - targets: ['kafka-jmx:5555']
+        labels:
+          service: 'kafka'
+
+  # Booking Service metrics
+  - job_name: 'booking-service'
+    static_configs:
+      - targets: ['booking-service:8003']
+        labels:
+          service: 'booking'
+
+  # Auth Service metrics
+  - job_name: 'auth-service'
+    static_configs:
+      - targets: ['auth-service:8001']
+        labels:
+          service: 'auth'
+
+  # Property Service metrics
+  - job_name: 'property-service'
+    static_configs:
+      - targets: ['property-service:8002']
+        labels:
+          service: 'property'
+

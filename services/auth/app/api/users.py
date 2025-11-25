@@ -52,10 +52,10 @@ async def update_traveler_profile(
     if update_data:
         update_data["updated_at"] = datetime.utcnow()
         # Update in MongoDB - directly set the fields from update_data
-        await db[USER_COLLECTION].update_one(
-            {"_id": user_id},
+    await db[USER_COLLECTION].update_one(
+        {"_id": user_id},
             {"$set": update_data}
-        )
+    )
     
     # Fetch updated user
     updated_user = await db[USER_COLLECTION].find_one({"_id": user_id})
@@ -101,10 +101,10 @@ async def update_owner_profile(
     if update_data:
         update_data["updated_at"] = datetime.utcnow()
         # Update in MongoDB - directly set the fields from update_data
-        await db[USER_COLLECTION].update_one(
-            {"_id": user_id},
+    await db[USER_COLLECTION].update_one(
+        {"_id": user_id},
             {"$set": update_data}
-        )
+    )
     
     # Fetch updated user
     updated_user = await db[USER_COLLECTION].find_one({"_id": user_id})

@@ -1,0 +1,50 @@
+{
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 1000,
+    "errorCount" : 500,
+    "errorPct" : 50.0,
+    "meanResTime" : 10.057999999999991,
+    "medianResTime" : 3.0,
+    "minResTime" : 1.0,
+    "maxResTime" : 180.0,
+    "pct1ResTime" : 25.899999999999977,
+    "pct2ResTime" : 44.0,
+    "pct3ResTime" : 139.6800000000003,
+    "throughput" : 100.58338362502514,
+    "receivedKBytesPerSec" : 150.04015477268155,
+    "sentKBytesPerSec" : 22.837535832830415
+  },
+  "Search Properties" : {
+    "transaction" : "Search Properties",
+    "sampleCount" : 500,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 11.847999999999999,
+    "medianResTime" : 4.0,
+    "minResTime" : 1.0,
+    "maxResTime" : 180.0,
+    "pct1ResTime" : 27.0,
+    "pct2ResTime" : 54.94999999999999,
+    "pct3ResTime" : 165.8900000000001,
+    "throughput" : 50.91649694501019,
+    "receivedKBytesPerSec" : 122.66699019857434,
+    "sentKBytesPerSec" : 9.59656631873727
+  },
+  "Login" : {
+    "transaction" : "Login",
+    "sampleCount" : 500,
+    "errorCount" : 500,
+    "errorPct" : 100.0,
+    "meanResTime" : 8.267999999999999,
+    "medianResTime" : 3.0,
+    "minResTime" : 1.0,
+    "maxResTime" : 108.0,
+    "pct1ResTime" : 23.0,
+    "pct2ResTime" : 41.0,
+    "pct3ResTime" : 83.98000000000002,
+    "throughput" : 50.31699708161417,
+    "receivedKBytesPerSec" : 28.89296316795814,
+    "sentKBytesPerSec" : 13.365452349803764
+  }
+}

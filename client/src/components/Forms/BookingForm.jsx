@@ -21,7 +21,7 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
   const dispatch = useDispatch();
   const { createBookingLoading } = useSelector((state) => state.booking);
 
-  const { register, handleSubmit, formState: { errors }, watch, setValue, clearErrors } = useForm({
+  const { register, handleSubmit, formState: { errors, isValid }, watch, setValue, clearErrors } = useForm({
     resolver: zodResolver(bookingSchema),
     defaultValues: {
       propertyId: String(propertyId),
@@ -45,7 +45,7 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     if (watchedStartDate && watchedEndDate) {
       const start = new Date(watchedStartDate);
       const end = new Date(watchedEndDate);
-      
+
       if (start < end) {
         const diffTime = Math.abs(end - start);
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -82,8 +82,16 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     }
 
     setSubmitError("");
-    
+
     try {
+      console.log("Dispatching createBooking with:", {
+        property_id: String(propertyId),
+        start_date: data.startDate,
+        end_date: data.endDate,
+        guests: Number(data.guests) || 1,
+        traveler_id: user.id
+      });
+
       const result = await dispatch(
         createBooking({
           property_id: String(propertyId),
@@ -93,12 +101,14 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
           traveler_id: user.id
         })
       ).unwrap();
-      
+
+      console.log("Booking created result:", result);
+
       // Refresh traveler bookings in background
-      dispatch(fetchTravelerBookings(user.id));
+      // dispatch(fetchTravelerBookings(user.id)); // Removed to prevent overwriting newly added booking
 
       toast.success("Booking created successfully! Your request is pending host approval.");
-      
+
       if (onBookingSuccess) {
         onBookingSuccess(result);
       } else {
@@ -115,25 +125,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
     }
   };
 
-  const isFormValid = () => {
-    const valid = (
-      watchedStartDate && 
-      watchedEndDate && 
-      watchedGuests >= 1 && 
-      new Date(watchedStartDate) < new Date(watchedEndDate) &&
-      !errors.startDate &&
-      !errors.endDate &&
-      !errors.guests
-    );
-    console.log("Form validation:", {
-      watchedStartDate,
-      watchedEndDate,
-      watchedGuests,
-      errors,
-      valid
-    });
-    return valid;
-  };
+  // Simplified validation using RHF's isValid
+  const isFormValid = () => isValid && watchedStartDate && watchedEndDate;
 
   return (
     <div className="card p-6">
@@ -164,9 +157,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
             <input
               {...register("startDate")}
               type="date"
-              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-                errors.startDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
-              }`}
+              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${errors.startDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+                }`}
               min={new Date().toISOString().split('T')[0]}
             />
             <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -181,9 +173,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
             <input
               {...register("endDate")}
               type="date"
-              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-                errors.endDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
-              }`}
+              className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${errors.endDate ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+                }`}
               min={watchedStartDate || new Date().toISOString().split('T')[0]}
             />
             <Calendar className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
@@ -202,9 +193,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
             type="number"
             min="1"
             max="50"
-            className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${
-              errors.guests ? "border-red-500" : "border-gray-300 hover:border-gray-400"
-            }`}
+            className={`border rounded-lg px-3 py-2 w-full focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent ${errors.guests ? "border-red-500" : "border-gray-300 hover:border-gray-400"
+              }`}
           />
           <Users className="absolute right-3 top-2.5 w-4 h-4 text-gray-400 pointer-events-none" />
         </Field>

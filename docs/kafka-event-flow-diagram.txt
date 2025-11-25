@@ -1,0 +1,126 @@
+================================================================================
+KAFKA BOOKING EVENT FLOW DIAGRAM
+================================================================================
+
+┌─────────────┐
+│  TRAVELER  │
+│  (Frontend)│
+└──────┬──────┘
+       │
+       │ 1. POST /api/bookings
+       │    { property_id, start_date, end_date, guests }
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    BOOKING SERVICE                          │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ 1. Create booking in MongoDB                          │  │
+│  │    Status: PENDING                                   │  │
+│  │                                                       │  │
+│  │ 2. Publish event to Kafka                            │  │
+│  │    Topic: "booking-events"                           │  │
+│  │    Event Type: "booking_created"                    │  │
+│  │    Data: { booking_id, property_id, traveler_id,    │  │
+│  │           start_date, end_date, guests, status }     │  │
+│  └──────────────────────────────────────────────────────┘  │
+└──────┬──────────────────────────────────────────────────────┘
+       │
+       │ 3. Return immediate response
+       │    { booking_id, status: "PENDING" }
+       │
+       ▼
+┌─────────────┐
+│   TRAVELER  │  ← Receives immediate response (doesn't wait)
+└─────────────┘
+
+       │
+       │ 4. Event published to Kafka
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    KAFKA MESSAGE QUEUE                      │
+│                                                             │
+│  Topic: "booking-events"                                    │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ Message:                                              │  │
+│  │ {                                                     │  │
+│  │   "event_type": "booking_created",                  │  │
+│  │   "timestamp": "2024-01-15T10:30:00Z",              │  │
+│  │   "data": {                                          │  │
+│  │     "id": "booking_123",                            │  │
+│  │     "property_id": "prop_456",                       │  │
+│  │     "traveler_id": "user_789",                       │  │
+│  │     "start_date": "2024-02-01",                     │  │
+│  │     "end_date": "2024-02-05",                       │  │
+│  │     "guests": 2,                                    │  │
+│  │     "status": "PENDING"                             │  │
+│  │   }                                                  │  │
+│  │ }                                                     │  │
+│  └──────────────────────────────────────────────────────┘  │
+└──────┬──────────────────────────────────────────────────────┘
+       │
+       │ 5. Consumer pulls event
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    OWNER SERVICE                           │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ Kafka Consumer (Background Thread)                   │  │
+│  │                                                       │  │
+│  │ 1. Consume event from "booking-events" topic        │  │
+│  │                                                       │  │
+│  │ 2. Process booking:                                  │  │
+│  │    - Validate booking data                           │  │
+│  │    - Check property availability                     │  │
+│  │    - Update booking status in MongoDB               │  │
+│  │      • ACCEPTED (if approved)                       │  │
+│  │      • CANCELLED (if rejected)                      │  │
+│  │                                                       │  │
+│  │ 3. Publish confirmation event                        │  │
+│  │    Topic: "booking-events"                           │  │
+│  │    Event Type: "booking_accepted" or                │  │
+│  │                 "booking_cancelled"                   │  │
+│  └──────────────────────────────────────────────────────┘  │
+└──────┬──────────────────────────────────────────────────────┘
+       │
+       │ 6. Update MongoDB
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│                    MONGODB DATABASE                        │
+│                                                             │
+│  Collection: bookings                                       │
+│  ┌──────────────────────────────────────────────────────┐  │
+│  │ Document Updated:                                      │  │
+│  │ {                                                      │  │
+│  │   "_id": ObjectId("booking_123"),                     │  │
+│  │   "status": "ACCEPTED",  ← Updated status             │  │
+│  │   "property_id": "prop_456",                          │  │
+│  │   "traveler_id": "user_789",                          │  │
+│  │   "start_date": "2024-02-01",                         │  │
+│  │   "end_date": "2024-02-05",                           │  │
+│  │   "updated_at": "2024-01-15T10:31:00Z"                │  │
+│  │ }                                                      │  │
+│  └──────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘
+
+================================================================================
+KEY BENEFITS OF ASYNCHRONOUS PROCESSING:
+================================================================================
+
+1. IMMEDIATE RESPONSE: Traveler gets instant confirmation (doesn't wait for owner)
+2. DECOUPLING: Services communicate via Kafka, not direct API calls
+3. SCALABILITY: Can add more consumers to handle increased load
+4. RELIABILITY: Messages persist in Kafka, preventing data loss
+5. RESILIENCE: If owner service is down, messages queue up and process later
+
+================================================================================
+EVENT TYPES:
+================================================================================
+
+- booking_created:   When traveler creates a booking
+- booking_accepted:   When owner accepts a booking
+- booking_cancelled: When owner rejects or traveler cancels
+
+================================================================================
+

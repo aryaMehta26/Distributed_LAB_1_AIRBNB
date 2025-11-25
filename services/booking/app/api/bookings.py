@@ -191,57 +191,57 @@ async def get_bookings(
     result = []
     for booking_doc in bookings:
         try:
-            booking_dict = booking_to_dict(booking_doc)
-            
-            # Get property info
-            property_id = booking_doc.get("property_id")
+        booking_dict = booking_to_dict(booking_doc)
+        
+        # Get property info
+        property_id = booking_doc.get("property_id")
             property_doc = None
             prop_dict = None
             owner_doc = None
-            
+        
             if property_id:
                 try:
                     property_doc = await db[PROPERTY_COLLECTION].find_one({"_id": property_id})
                     if property_doc:
                         prop_dict = property_to_dict(property_doc)
-                        # Get owner info
-                        owner_id = property_doc.get("owner_id")
+        # Get owner info
+            owner_id = property_doc.get("owner_id")
                         if owner_id:
                             owner_doc = await db[USER_COLLECTION].find_one({"_id": owner_id})
                 except Exception as e:
                     print(f"Error fetching property {property_id}: {e}")
                     # Continue without property info
-            
-            # Get traveler info
+        
+        # Get traveler info
             traveler_doc = None
-            traveler_id = booking_doc.get("traveler_id")
+        traveler_id = booking_doc.get("traveler_id")
             if traveler_id:
                 try:
                     traveler_doc = await db[USER_COLLECTION].find_one({"_id": traveler_id})
                 except Exception as e:
                     print(f"Error fetching traveler {traveler_id}: {e}")
-            
-            result.append(BookingResponse(
-                id=booking_dict["id"],
-                property_id=booking_dict["property_id"],
-                traveler_id=booking_dict["traveler_id"],
-                start_date=booking_dict["start_date"],
-                end_date=booking_dict["end_date"],
-                guests=booking_dict["guests"],
-                total_price=booking_dict["total_price"],
-                status=booking_dict["status"],
-                created_at=booking_dict["created_at"],
-                updated_at=booking_dict["updated_at"],
-                property={
-                    "id": prop_dict["id"],
-                    "name": prop_dict["name"],
-                    "location": prop_dict["location"],
+        
+        result.append(BookingResponse(
+            id=booking_dict["id"],
+            property_id=booking_dict["property_id"],
+            traveler_id=booking_dict["traveler_id"],
+            start_date=booking_dict["start_date"],
+            end_date=booking_dict["end_date"],
+            guests=booking_dict["guests"],
+            total_price=booking_dict["total_price"],
+            status=booking_dict["status"],
+            created_at=booking_dict["created_at"],
+            updated_at=booking_dict["updated_at"],
+            property={
+                "id": prop_dict["id"],
+                "name": prop_dict["name"],
+                "location": prop_dict["location"],
                     "photos": prop_dict.get("photos", []),
-                    "price": prop_dict["price"],
-                    "owner": user_to_dict(owner_doc) if owner_doc else None
-                } if prop_dict else None,
-                traveler=user_to_dict(traveler_doc) if traveler_doc else None
-            ))
+                "price": prop_dict["price"],
+                "owner": user_to_dict(owner_doc) if owner_doc else None
+            } if prop_dict else None,
+            traveler=user_to_dict(traveler_doc) if traveler_doc else None
+        ))
         except Exception as e:
             print(f"Error processing booking {booking_doc.get('_id')}: {e}")
             # Skip this booking if there's an error, but log it

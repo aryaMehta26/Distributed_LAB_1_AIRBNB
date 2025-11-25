@@ -5,20 +5,20 @@ import BookingForm from "../../components/Forms/BookingForm";
 import { toast } from "sonner";
 import { useAuth } from "../../app/auth";
 
-export default function PropertyDetail(){
+export default function PropertyDetail() {
   const { id } = useParams();
   const queryClient = useQueryClient();
   const { user, ready } = useAuth();
   const isAuthenticated = ready && !!user;
-  
+
   const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/property/400/300";
     return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
-  
-  const { data, isLoading, error } = useQuery({ 
-    queryKey: ["property", id], 
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["property", id],
     queryFn: async () => (await api.get(`/api/properties/${id}`)).data,
     enabled: isAuthenticated
   });
@@ -106,16 +106,16 @@ export default function PropertyDetail(){
       </div>
     );
   }
-  
+
   return (
     <div className="min-h-screen bg-white">
       {/* Image Gallery */}
       <div className="grid grid-cols-4 grid-rows-2 gap-2 h-80 md:h-96">
         {/* Big left image (2x2) */}
         <div className="col-span-4 md:col-span-2 md:row-span-2">
-          <img 
-            src={resolveImageUrl(data.photos?.[0]) || "https://picsum.photos/seed/a/1200/600"} 
-            alt={data.name} 
+          <img
+            src={resolveImageUrl(data.photos?.[0]) || "https://picsum.photos/seed/a/1200/600"}
+            alt={data.name}
             className="w-full h-full object-cover rounded-l-lg md:rounded-l-xl"
           />
         </div>
@@ -157,11 +157,10 @@ export default function PropertyDetail(){
                   <button
                     onClick={handleToggleFavorite}
                     disabled={toggleFavoriteMutation.isPending}
-                    className={`p-2 rounded-full transition-colors ${
-                      isFavorite 
-                        ? 'bg-red-100 text-red-600 hover:bg-red-200' 
+                    className={`p-2 rounded-full transition-colors ${isFavorite
+                        ? 'bg-red-100 text-red-600 hover:bg-red-200'
                         : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                    }`}
+                      }`}
                   >
                     <svg className="w-6 h-6" fill={isFavorite ? 'currentColor' : 'none'} stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
@@ -187,27 +186,27 @@ export default function PropertyDetail(){
             </div>
 
             {/* Host Info */}
-                  <div className="border-t border-b py-6 mb-6">
-                    <div className="flex items-center gap-4">
-                      {data.owner?.avatar_url ? (
-                        <img 
-                          src={resolveImageUrl(data.owner.avatar_url)} 
-                          alt="Host"
-                          className="w-12 h-12 rounded-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center">
-                          <span className="text-gray-500 font-semibold text-lg">
-                            {data.owner?.name?.charAt(0)?.toUpperCase() || "?"}
-                          </span>
-                        </div>
-                      )}
-                      <div>
-                        <h3 className="font-semibold">Hosted by {data.owner?.name || "Unknown Host"}</h3>
-                        <p className="text-sm text-gray-600">Joined in {data.owner?.created_at ? new Date(data.owner.created_at).getFullYear() : "2020"}</p>
-                      </div>
-                    </div>
+            <div className="border-t border-b py-6 mb-6">
+              <div className="flex items-center gap-4">
+                {data.owner?.avatar_url ? (
+                  <img
+                    src={resolveImageUrl(data.owner.avatar_url)}
+                    alt="Host"
+                    className="w-12 h-12 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-gray-200 flex items-center justify-center">
+                    <span className="text-gray-500 font-semibold text-lg">
+                      {data.owner?.name?.charAt(0)?.toUpperCase() || "?"}
+                    </span>
                   </div>
+                )}
+                <div>
+                  <h3 className="font-semibold">Hosted by {data.owner?.name || "Unknown Host"}</h3>
+                  <p className="text-sm text-gray-600">Joined in {data.owner?.created_at ? new Date(data.owner.created_at).getFullYear() : "2020"}</p>
+                </div>
+              </div>
+            </div>
 
             {/* Description */}
             <div className="mb-6">
@@ -236,13 +235,10 @@ export default function PropertyDetail(){
           <div className="lg:col-span-1">
             <div className="sticky top-24">
               {!isOwnerViewingOwnProperty ? (
-                <BookingForm 
+                <BookingForm
                   propertyId={id}
                   price={data.price}
                   availability={data.availability || []}
-                  onBookingSuccess={(booking) => {
-                    console.log("Booking created:", booking);
-                  }}
                 />
               ) : (
                 <div className="card p-6 text-center space-y-3">

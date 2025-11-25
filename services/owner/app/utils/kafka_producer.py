@@ -1,11 +1,37 @@
 import json
 import os
+from datetime import datetime, date
 from typing import Dict, Any
+from bson import ObjectId
 from kafka import KafkaProducer
 from kafka.errors import KafkaError
 import logging
 
 logger = logging.getLogger(__name__)
+
+
+def json_serializer(obj):
+    if isinstance(obj, (datetime, date)):
+        return obj.isoformat()
+    raise TypeError(f"Object of type {obj.__class__.__name__} is not JSON serializable")
+
+
+def _coerce_datetime(value):
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return value
+
+
+def _normalize_payload(payload: Dict[str, Any]) -> Dict[str, Any]:
+    normalized = {}
+    for key, value in payload.items():
+        if isinstance(value, (datetime, date)):
+            normalized[key] = value.isoformat()
+        elif isinstance(value, ObjectId):
+            normalized[key] = str(value)
+        else:
+            normalized[key] = value
+    return normalized
 
 class KafkaProducerSingleton:
     _instance = None
@@ -25,7 +51,7 @@ class KafkaProducerSingleton:
             try:
                 self._producer = KafkaProducer(
                     bootstrap_servers=[bootstrap_servers],
-                    value_serializer=lambda v: json.dumps(v).encode('utf-8'),
+                    value_serializer=lambda v: json.dumps(v, default=json_serializer).encode('utf-8'),
                     key_serializer=lambda k: k.encode('utf-8') if k else None,
                     acks='all',  # Wait for all replicas
                     retries=3,
@@ -61,8 +87,8 @@ def publish_booking_event(topic: str, event_type: str, booking_data: Dict[str, A
     
     event = {
         "event_type": event_type,
-        "timestamp": booking_data.get("created_at") or booking_data.get("updated_at"),
-        "data": booking_data
+        "timestamp": _coerce_datetime(booking_data.get("updated_at") or booking_data.get("created_at")),
+        "data": _normalize_payload(booking_data)
     }
     
     try:

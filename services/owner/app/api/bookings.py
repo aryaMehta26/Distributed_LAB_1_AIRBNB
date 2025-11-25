@@ -140,28 +140,6 @@ async def create_booking(
         traveler=user_to_dict(traveler_doc) if traveler_doc else None
     )
 
-    # Publish Kafka event so other services can react to owner decision
-    try:
-        publish_booking_event(
-            topic=BOOKING_STATUS_TOPIC,
-            event_type=f"booking_{booking_update.status.value.lower()}",
-            booking_data={
-                "id": booking_dict["id"],
-                "property_id": booking_dict["property_id"],
-                "traveler_id": booking_dict["traveler_id"],
-                "status": booking_dict["status"],
-                "total_price": booking_dict["total_price"],
-                "start_date": booking_dict["start_date"],
-                "end_date": booking_dict["end_date"],
-                "updated_at": booking_dict["updated_at"],
-                "acted_by": current_user["id"],
-                "actor_role": current_user["role"]
-            },
-            key=booking_dict["id"]
-        )
-    except Exception as exc:
-        logger.warning("Failed to publish booking status event: %s", exc)
-
     return response_payload
 
 @router.get("", response_model=List[BookingResponse])
@@ -329,7 +307,7 @@ async def update_booking_status(
     traveler_id = updated_booking.get("traveler_id")
     traveler_doc = await db[USER_COLLECTION].find_one({"_id": traveler_id}) if traveler_id else None
     
-    return BookingResponse(
+    response_payload = BookingResponse(
         id=booking_dict["id"],
         property_id=booking_dict["property_id"],
         traveler_id=booking_dict["traveler_id"],
@@ -350,3 +328,27 @@ async def update_booking_status(
         },
         traveler=user_to_dict(traveler_doc) if traveler_doc else None
     )
+
+    # Publish Kafka event notifying other services about the new status
+    try:
+        publish_booking_event(
+            topic=BOOKING_STATUS_TOPIC,
+            event_type=f"booking_{booking_update.status.value.lower()}",
+            booking_data={
+                "id": booking_dict["id"],
+                "property_id": booking_dict["property_id"],
+                "traveler_id": booking_dict["traveler_id"],
+                "status": booking_dict["status"],
+                "total_price": booking_dict["total_price"],
+                "start_date": booking_dict["start_date"],
+                "end_date": booking_dict["end_date"],
+                "updated_at": booking_dict["updated_at"],
+                "acted_by": current_user["id"],
+                "actor_role": current_user["role"]
+            },
+            key=booking_dict["id"]
+        )
+    except Exception as exc:
+        logger.warning("Failed to publish booking status event: %s", exc)
+
+    return response_payload

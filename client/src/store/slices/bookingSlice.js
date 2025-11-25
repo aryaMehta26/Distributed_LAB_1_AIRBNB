@@ -7,16 +7,16 @@ const initialState = {
   travelerBookings: [],
   travelerBookingsLoading: false,
   travelerBookingsError: null,
-  
+
   // Owner bookings
   ownerBookings: [],
   ownerBookingsLoading: false,
   ownerBookingsError: null,
-  
+
   // Create booking
   createBookingLoading: false,
   createBookingError: null,
-  
+
   // Update booking status
   updateBookingLoading: false,
   updateBookingError: null,
@@ -124,10 +124,21 @@ const bookingSlice = createSlice({
         state.travelerBookingsLoading = true;
         state.travelerBookingsError = null;
       })
-      .addCase(fetchTravelerBookings.fulfilled, (state, action) => {
+      .addCase(fetchTravelerBookings.fulfilled, (state, action) => { // Merge fetched bookings with existing ones, preserving any already in state
         state.travelerBookingsLoading = false;
-        state.travelerBookings = Array.isArray(action.payload) ? action.payload : [];
+        const incoming = Array.isArray(action.payload) ? action.payload : [];
+        const existing = Array.isArray(state.travelerBookings) ? state.travelerBookings : [];
+        const merged = [...existing];
+        const existingIds = new Set(existing.map((b) => b.id));
+        incoming.forEach((b) => {
+          if (!existingIds.has(b.id)) {
+            merged.push(b);
+            existingIds.add(b.id);
+          }
+        });
+        state.travelerBookings = merged;
         state.travelerBookingsError = null;
+        console.log('fetchTravelerBookings merged state:', state.travelerBookings);
       })
       .addCase(fetchTravelerBookings.rejected, (state, action) => {
         state.travelerBookingsLoading = false;
@@ -160,9 +171,13 @@ const bookingSlice = createSlice({
       })
       .addCase(createBooking.fulfilled, (state, action) => {
         state.createBookingLoading = false;
+        console.log('Redux reducer received new booking:', action.payload);
         state.createBookingError = null;
-        // Optionally add the new booking to traveler bookings
-        // state.travelerBookings.push(action.payload);
+        // Add the new booking to traveler bookings immutably
+        state.travelerBookings = Array.isArray(state.travelerBookings)
+          ? [...state.travelerBookings, action.payload]
+          : [action.payload];
+        console.log('Updated travelerBookings state:', state.travelerBookings);
       })
       .addCase(createBooking.rejected, (state, action) => {
         state.createBookingLoading = false;
@@ -178,7 +193,7 @@ const bookingSlice = createSlice({
       .addCase(updateBookingStatus.fulfilled, (state, action) => {
         state.updateBookingLoading = false;
         state.updateBookingError = null;
-        
+
         // Update the booking in traveler bookings
         const travelerIndex = state.travelerBookings.findIndex(
           b => b.id === action.payload.bookingId || String(b.id) === String(action.payload.bookingId)
@@ -190,7 +205,7 @@ const bookingSlice = createSlice({
             ...action.payload.data
           };
         }
-        
+
         // Update the booking in owner bookings
         const ownerIndex = state.ownerBookings.findIndex(
           b => b.id === action.payload.bookingId || String(b.id) === String(action.payload.bookingId)

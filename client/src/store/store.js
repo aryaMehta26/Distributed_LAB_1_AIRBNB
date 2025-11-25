@@ -5,6 +5,8 @@ import bookingReducer from './slices/bookingSlice';
 import favoritesReducer from './slices/favoritesSlice';
 import { setupApiInterceptors } from '../lib/api';
 
+const isDev = import.meta.env?.MODE !== 'production';
+
 export const store = configureStore({
   reducer: {
     auth: authReducer,
@@ -12,9 +14,13 @@ export const store = configureStore({
     booking: bookingReducer,
     favorites: favoritesReducer,
   },
-  devTools: process.env.NODE_ENV !== 'production',
+  devTools: true,
 });
 
 // Setup API interceptors after store is created (breaks circular dependency)
 setupApiInterceptors(store);
+
+if (isDev && typeof window !== 'undefined') {
+  window.__REDUX_STORE__ = store;
+}
 

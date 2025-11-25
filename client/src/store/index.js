@@ -7,6 +7,6 @@ export const store = configureStore({
     reducer: {
         auth: authReducer,
         properties: propertyReducer,
-        bookings: bookingReducer,
+        booking: bookingReducer,
     },
 });
