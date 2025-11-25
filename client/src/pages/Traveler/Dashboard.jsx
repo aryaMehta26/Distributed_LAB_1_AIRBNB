@@ -1,42 +1,47 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "../../lib/api";
-import { useState } from "react";
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { useAuth } from "../../app/auth";
+import { 
+  fetchTravelerBookings, 
+  updateBookingStatus 
+} from "../../store/slices/bookingSlice";
 
 export default function TravelerDashboard(){
-  const [isLoading, setIsLoading] = useState(false);
   const { user } = useAuth();
+  const dispatch = useDispatch();
+  const {
+    travelerBookings,
+    travelerBookingsLoading,
+    travelerBookingsError,
+    updateBookingLoading
+  } = useSelector((state) => state.booking);
   const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/property/400/300";
     return url.startsWith('/uploads/') ? `${API_BASE}${url}` : url;
   };
   
-  // Fetch real bookings from API
-  const { data: bookings = [], isLoading: bookingsLoading, error, refetch } = useQuery({
-    queryKey: ['traveler-bookings', user?.id],
-    enabled: !!user?.id,
-    queryFn: async () => {
-      const response = await api.get(`/api/bookings`, {
-        params: { role: 'traveler' }
-      });
-      return response.data;
-    }
-  });
+  // Sync traveler bookings from Redux
+  useEffect(() => {
+    if (!user?.id) return;
+    dispatch(fetchTravelerBookings(user.id));
+    const interval = setInterval(() => {
+      dispatch(fetchTravelerBookings(user.id));
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [dispatch, user?.id]);
 
   const handleCancelBooking = async (bookingId) => {
-    setIsLoading(true);
     try {
-      await api.patch(`/api/bookings/${bookingId}`, { status: "CANCELLED" });
+      await dispatch(
+        updateBookingStatus({ bookingId, status: "CANCELLED" })
+      ).unwrap();
       toast.success('Booking cancelled successfully');
-      refetch();
     } catch (error) {
       console.error('Failed to cancel booking:', error);
-      const errorMessage = error.response?.data?.detail || error.response?.data?.message || 'Failed to cancel booking';
+      const errorMessage = typeof error === "string" ? error : 'Failed to cancel booking';
       toast.error(errorMessage);
-    } finally {
-      setIsLoading(false);
     }
   };
 
@@ -49,15 +54,15 @@ export default function TravelerDashboard(){
     }
   };
 
-  if (bookingsLoading) return <div className="flex justify-center items-center min-h-screen">Loading bookings...</div>;
-  if (error) {
-    console.error("Booking error:", error);
+  if (travelerBookingsLoading) return <div className="flex justify-center items-center min-h-screen">Loading bookings...</div>;
+  if (travelerBookingsError) {
+    console.error("Booking error:", travelerBookingsError);
     return (
       <div className="flex justify-center items-center min-h-screen">
         <div className="text-center">
           <h2 className="text-xl font-semibold text-gray-900 mb-2">Error loading bookings</h2>
-          <p className="text-gray-600">{error.message || "Something went wrong"}</p>
-          <button onClick={() => refetch()} className="mt-4 btn-primary">
+          <p className="text-gray-600">{travelerBookingsError || "Something went wrong"}</p>
+          <button onClick={() => dispatch(fetchTravelerBookings(user?.id))} className="mt-4 btn-primary">
             Retry
           </button>
         </div>
@@ -66,13 +71,20 @@ export default function TravelerDashboard(){
   }
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
+    if (!dateString) return "—";
+    const normalized =
+      typeof dateString === "string" && !dateString.endsWith("Z")
+        ? `${dateString}Z`
+        : dateString;
+    const date = new Date(normalized);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
     });
   };
 
+  const bookings = travelerBookings || [];
   const pendingBookings = bookings.filter(b => b.status === "PENDING");
   const acceptedBookings = bookings.filter(b => b.status === "ACCEPTED");
   const totalSpent = acceptedBookings.reduce((sum, b) => sum + (b.total_price || 0), 0);
@@ -202,7 +214,7 @@ export default function TravelerDashboard(){
                       {booking.status === "PENDING" && (
                         <button
                           onClick={() => handleCancelBooking(booking.id)}
-                          disabled={isLoading}
+                          disabled={updateBookingLoading}
                           className="w-full bg-red-500 hover:bg-red-600 text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-50"
                         >
                           Cancel Booking

@@ -1,11 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
-import { api } from "../../lib/api";
-import { useState } from "react";
+import { useEffect } from "react";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { useAuth } from "../../app/auth";
+import {
+  fetchOwnerBookings,
+  updateBookingStatus
+} from "../../store/slices/bookingSlice";
 
 export default function OwnerDashboard(){
   const { user, ready } = useAuth();
+  const dispatch = useDispatch();
+  const {
+    ownerBookings,
+    ownerBookingsLoading,
+    ownerBookingsError,
+    updateBookingLoading
+  } = useSelector((state) => state.booking);
   const API_BASE = import.meta?.env?.VITE_API_URL || "http://localhost:8000";
   const resolveImageUrl = (url) => {
     if (!url) return "https://picsum.photos/seed/traveler/100/100";
@@ -26,56 +36,26 @@ export default function OwnerDashboard(){
     </div>;
   }
   
-  // Fetch real bookings from API for the current owner
-  const { data: bookings = [], isLoading, error, refetch } = useQuery({
-    queryKey: ['owner-bookings', user?.id],
-    queryFn: async () => {
-      if (!user || user.role !== 'OWNER') {
-        console.log('Not fetching bookings - user not owner:', user);
-        return [];
-      }
-      try {
-        console.log('Fetching owner bookings for user:', user.id);
-        const response = await api.get(`/api/bookings`, {
-          params: { role: 'owner' }
-        });
-        console.log('Owner bookings API response:', response.status, response.data);
-        const bookingsData = Array.isArray(response.data) ? response.data : [];
-        console.log(`✅ Found ${bookingsData.length} bookings for owner`);
-        if (bookingsData.length > 0) {
-          console.log('Sample booking:', bookingsData[0]);
-        }
-        return bookingsData;
-      } catch (err) {
-        console.error('Error fetching owner bookings:', err);
-        console.error('Error response:', err.response?.data);
-        return [];
-      }
-    },
-    enabled: !!user && user.role === 'OWNER', // Only run query when user is loaded and is owner
-    refetchInterval: 10000, // Refetch every 10 seconds to get new bookings
-    retry: 2
-  });
+  // Fetch owner bookings via Redux (with polling)
+  useEffect(() => {
+    if (!user?.id || user.role !== "OWNER") return;
+    dispatch(fetchOwnerBookings(user.id));
+    const interval = setInterval(() => {
+      dispatch(fetchOwnerBookings(user.id));
+    }, 10000);
+    return () => clearInterval(interval);
+  }, [dispatch, user?.id, user?.role]);
 
   const handleBookingAction = async (bookingId, action) => {
     try {
-      await api.patch(`/api/bookings/${bookingId}`, { status: action });
+      await dispatch(
+        updateBookingStatus({ bookingId, status: action })
+      ).unwrap();
       toast.success(`Booking ${action.toLowerCase()} successfully`);
-      refetch();
     } catch (error) {
-      // Fallback to DEV endpoint when auth blocks owner actions
-      if (error?.response?.status === 401 || error?.response?.status === 403) {
-        try {
-          await api.patch(`/api/bookings/${bookingId}/dev`, { status: action });
-          toast.success(`Booking ${action.toLowerCase()} successfully`);
-          refetch();
-          return;
-        } catch (devErr) {
-          console.error('DEV update failed:', devErr);
-        }
-      }
       console.error('Failed to update booking:', error);
-      toast.error('Failed to update booking');
+      const errorMessage = typeof error === "string" ? error : 'Failed to update booking';
+      toast.error(errorMessage);
     }
   };
 
@@ -92,7 +72,7 @@ export default function OwnerDashboard(){
 
   const isPending = (status) => String(status || '').toUpperCase() === 'PENDING';
 
-  if (isLoading) {
+  if (ownerBookingsLoading) {
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
@@ -103,14 +83,14 @@ export default function OwnerDashboard(){
     );
   }
   
-  if (error) {
-    console.error('Dashboard error:', error);
+  if (ownerBookingsError) {
+    console.error('Dashboard error:', ownerBookingsError);
     return (
       <div className="min-h-screen bg-gray-50 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 mb-2">Error loading bookings: {error.message}</p>
+          <p className="text-red-600 mb-2">Error loading bookings: {ownerBookingsError}</p>
           <button 
-            onClick={() => refetch()} 
+            onClick={() => user?.id && dispatch(fetchOwnerBookings(user.id))} 
             className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
           >
             Retry
@@ -120,16 +100,24 @@ export default function OwnerDashboard(){
     );
   }
   
+  const bookings = ownerBookings || [];
+
   // Debug logging
   console.log('Dashboard render - bookings:', bookings);
   console.log('Dashboard render - bookings length:', bookings?.length);
   console.log('Dashboard render - user:', user);
 
   const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric'
+    if (!dateString) return "—";
+    const normalized =
+      typeof dateString === "string" && !dateString.endsWith("Z")
+        ? `${dateString}Z`
+        : dateString;
+    const date = new Date(normalized);
+    return date.toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
     });
   };
 
@@ -196,7 +184,7 @@ export default function OwnerDashboard(){
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-xl font-semibold text-gray-900">Recent Booking Requests</h2>
               <button
-                onClick={() => refetch()}
+                onClick={() => user?.id && dispatch(fetchOwnerBookings(user.id))}
                 className="px-4 py-2 text-sm bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
               >
                 Refresh
@@ -211,7 +199,7 @@ export default function OwnerDashboard(){
                 <h3 className="text-lg font-semibold text-gray-900 mb-2">No Booking Requests Yet</h3>
                 <p className="text-gray-600 mb-4">When travelers book your properties, they will appear here.</p>
                 <button
-                  onClick={() => refetch()}
+                  onClick={() => user?.id && dispatch(fetchOwnerBookings(user.id))}
                   className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
                 >
                   Refresh
@@ -275,13 +263,15 @@ export default function OwnerDashboard(){
                               <div className="flex gap-2">
                                 <button
                                   onClick={() => handleBookingAction(booking.id, "ACCEPTED")}
-                                  className="text-green-600 hover:text-green-900 font-medium"
+                                  disabled={updateBookingLoading}
+                                  className="text-green-600 hover:text-green-900 font-medium disabled:opacity-60"
                                 >
                                   Accept
                                 </button>
                                 <button
                                   onClick={() => handleBookingAction(booking.id, "CANCELLED")}
-                                  className="text-red-600 hover:text-red-900 font-medium"
+                                  disabled={updateBookingLoading}
+                                  className="text-red-600 hover:text-red-900 font-medium disabled:opacity-60"
                                 >
                                   Decline
                                 </button>
@@ -348,13 +338,15 @@ export default function OwnerDashboard(){
                     <div className="flex gap-3">
                       <button
                         onClick={() => handleBookingAction(booking.id, "ACCEPTED")}
-                        className="flex-1 bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-lg transition-colors"
+                        disabled={updateBookingLoading}
+                        className="flex-1 bg-green-500 hover:bg-green-600 text-white font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-60"
                       >
                         Accept
                       </button>
                       <button
                         onClick={() => handleBookingAction(booking.id, "CANCELLED")}
-                        className="flex-1 border border-red-500 text-red-500 hover:bg-red-50 font-medium py-2 px-4 rounded-lg transition-colors"
+                        disabled={updateBookingLoading}
+                        className="flex-1 border border-red-500 text-red-500 hover:bg-red-50 font-medium py-2 px-4 rounded-lg transition-colors disabled:opacity-60"
                       >
                         Decline
                       </button>
