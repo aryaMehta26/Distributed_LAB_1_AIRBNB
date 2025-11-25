@@ -9,6 +9,11 @@ from datetime import datetime, timedelta
 from dateutil import parser
 import random
 
+# LangChain & Ollama
+from langchain_community.llms import Ollama
+from langchain.prompts import PromptTemplate
+from langchain.chains import LLMChain
+
 # Tavily for web search
 from tavily import TavilyClient
 
@@ -32,6 +37,13 @@ app.add_middleware(
 # Initialize Tavily
 tavily_api_key = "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"
 tavily_client = TavilyClient(api_key=tavily_api_key)
+
+# Initialize Ollama
+ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")
+llm = Ollama(
+    base_url=ollama_base_url, 
+    model="llama3"  # Ensure user has pulled this model
+)
 
 # Pydantic models
 class ChatContext(BaseModel):
@@ -330,7 +342,8 @@ async def health_check():
     return {
         "status": "healthy", 
         "service": "ai-concierge",
-        "tavily": "connected" if tavily_client else "disconnected"
+        "tavily": "connected" if tavily_client else "disconnected",
+        "ollama": "configured"
     }
 
 @app.post("/agent/concierge/chat", response_model=ChatResponse)
@@ -382,13 +395,55 @@ async def chat_with_concierge(request: ChatRequest):
         print(f"🎒 Generating packing list...")
         packing = generate_packing_list(location, dates, interests + [party_type])
         
-        # Create personalized message
+        # Create personalized message using Ollama
         total_activities = sum(
             len(day.morning.activities) + len(day.afternoon.activities) + len(day.evening.activities) 
             for day in itinerary
         )
         
-        message = f"""🎉 Welcome to your personalized {num_days}-day {location} adventure!
+        # Use Ollama to generate a personalized welcome message
+        prompt_template = """
+        You are an enthusiastic AI travel concierge for Airbnb.
+        Write a welcoming, personalized message for a {num_days}-day trip to {location}.
+        
+        Trip Details:
+        - Guest Type: {party_type} ({group_size} people)
+        - Budget: {budget}
+        - Interests: {interests}
+        - Dietary: {dietary}
+        
+        Itinerary Highlights:
+        - {total_activities} activities planned
+        - {num_restaurants} restaurant recommendations
+        - {num_packing} packing items
+        
+        Keep it exciting, professional, and under 200 words. Use emojis.
+        """
+        
+        prompt = PromptTemplate(
+            input_variables=["num_days", "location", "party_type", "group_size", "budget", "interests", "dietary", "total_activities", "num_restaurants", "num_packing"],
+            template=prompt_template
+        )
+        
+        chain = LLMChain(llm=llm, prompt=prompt)
+        
+        try:
+            print("🤖 Generating message with Ollama...")
+            message = chain.run(
+                num_days=num_days,
+                location=location,
+                party_type=party_type,
+                group_size=group_size,
+                budget=budget,
+                interests=', '.join(interests),
+                dietary=', '.join(dietary_filters) if dietary_filters else "None",
+                total_activities=total_activities,
+                num_restaurants=len(restaurants),
+                num_packing=len(packing)
+            )
+        except Exception as e:
+            print(f"⚠️ Ollama generation failed: {e}. Falling back to template.")
+            message = f"""🎉 Welcome to your personalized {num_days}-day {location} adventure!
 
 I've created a custom itinerary just for you:
 
@@ -445,5 +500,6 @@ if __name__ == "__main__":
     print(f"📡 Server: http://localhost:8001")
     print(f"📚 API Docs: http://localhost:8001/docs")
     print(f"🔑 Tavily API: {'✅ Connected' if tavily_client else '❌ Not configured'}")
+    print(f"🤖 Ollama: {ollama_base_url}")
     print("="*60 + "\n")
-    uvicorn.run(app, host="0.0.0.0", port=8001, log_level="info")  # Changed to 8001
+    uvicorn.run(app, host="0.0.0.0", port=8001, log_level="info")
