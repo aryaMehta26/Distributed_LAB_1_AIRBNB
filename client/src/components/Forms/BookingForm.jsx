@@ -3,21 +3,23 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { bookingSchema } from "../../lib/validators";
-import { api } from "../../lib/api";
+import { useDispatch, useSelector } from "react-redux";
 import { toast } from "sonner";
 import { Calendar, Users, DollarSign } from "lucide-react";
 import { useAuth } from "../../app/auth";
 import Field from "./Field";
 import FormAlert from "./FormAlert";
 import SubmitButton from "./SubmitButton";
+import { createBooking, fetchTravelerBookings } from "../../store/slices/bookingSlice";
 
 const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess }) => {
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [nights, setNights] = useState(0);
   const [totalPrice, setTotalPrice] = useState(0);
   const [submitError, setSubmitError] = useState("");
   const { user } = useAuth();
   const navigate = useNavigate();
+  const dispatch = useDispatch();
+  const { createBookingLoading } = useSelector((state) => state.booking);
 
   const { register, handleSubmit, formState: { errors }, watch, setValue, clearErrors } = useForm({
     resolver: zodResolver(bookingSchema),
@@ -79,23 +81,26 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
       return;
     }
 
-    setIsSubmitting(true);
     setSubmitError("");
     
     try {
-      const bookingData = {
-        property_id: String(propertyId),
-        start_date: data.startDate,
-        end_date: data.endDate,
-        guests: Number(data.guests) || 1
-      };
-
-      const response = await api.post(`/api/bookings`, bookingData);
+      const result = await dispatch(
+        createBooking({
+          property_id: String(propertyId),
+          start_date: data.startDate,
+          end_date: data.endDate,
+          guests: Number(data.guests) || 1,
+          traveler_id: user.id
+        })
+      ).unwrap();
       
+      // Refresh traveler bookings in background
+      dispatch(fetchTravelerBookings(user.id));
+
       toast.success("Booking created successfully! Your request is pending host approval.");
       
       if (onBookingSuccess) {
-        onBookingSuccess(response.data);
+        onBookingSuccess(result);
       } else {
         // Navigate to trips page after a short delay
         setTimeout(() => {
@@ -104,25 +109,9 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
       }
     } catch (error) {
       console.error("Booking failed:", error);
-      console.error("Error response:", error.response?.data);
-      
-      const errorDetail = error.response?.data?.detail;
-      let errorMessage = "Failed to create booking. Please try again.";
-      
-      if (typeof errorDetail === 'string') {
-        errorMessage = errorDetail;
-      } else if (Array.isArray(errorDetail)) {
-        errorMessage = errorDetail.map(e => e.msg || e.loc?.join('.') || String(e)).join(', ');
-      } else if (errorDetail) {
-        errorMessage = String(errorDetail);
-      } else if (error.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      }
-      
+      const errorMessage = typeof error === "string" ? error : "Failed to create booking. Please try again.";
       setSubmitError(errorMessage);
       toast.error(errorMessage);
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -245,8 +234,8 @@ const BookingForm = ({ propertyId, price, availability = [], onBookingSuccess })
         {/* Submit Button */}
         <SubmitButton
           type="submit"
-          isLoading={isSubmitting}
-          disabled={!isFormValid() || isSubmitting}
+          isLoading={createBookingLoading}
+          disabled={!isFormValid() || createBookingLoading}
         >
           Reserve
         </SubmitButton>
