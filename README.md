@@ -144,10 +144,4 @@ kubectl get svc
 
 ---
 
-## 👨‍💻 Contributors
-
-- **Arya Mehta** - *Lead Architect & Developer*
-
----
-
 *Built with ❤️ for Distributed Systems Lab.*
