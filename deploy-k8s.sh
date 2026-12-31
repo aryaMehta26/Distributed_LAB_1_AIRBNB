@@ -6,6 +6,7 @@ echo "🚀 Deploying to Kubernetes..."
 kubectl apply -f k8s/namespace.yaml
 
 # Deploy secrets and config
+# First time: cp k8s/secrets.example.yaml k8s/secrets.yaml and fill in real values
 kubectl apply -f k8s/secrets.yaml
 kubectl apply -f k8s/configmap.yaml
 

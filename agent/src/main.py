@@ -35,8 +35,8 @@ app.add_middleware(
 )
 
 # Initialize Tavily
-tavily_api_key = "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"
-tavily_client = TavilyClient(api_key=tavily_api_key)
+tavily_api_key = os.getenv("TAVILY_API_KEY")
+tavily_client = TavilyClient(api_key=tavily_api_key) if tavily_api_key else None
 
 # Initialize Ollama
 ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://host.docker.internal:11434")

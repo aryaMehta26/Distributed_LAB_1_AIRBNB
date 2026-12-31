@@ -21,6 +21,19 @@ venv.bak/
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*
+env.local
+*.env
+!.env.example
+
+# Secrets and keys
+secrets.yaml
+secrets.yml
+secrets/
+credentials.json
+*.pem
+*.key
+*.p12
 
 # Build outputs
 dist/

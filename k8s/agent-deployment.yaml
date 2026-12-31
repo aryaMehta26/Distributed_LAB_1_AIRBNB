@@ -20,6 +20,12 @@ spec:
           env:
             - name: OLLAMA_BASE_URL
               value: "http://ollama:11434"
+            - name: TAVILY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: app-secret
+                  key: tavily-api-key
+                  optional: true
 ---
 apiVersion: v1
 kind: Service

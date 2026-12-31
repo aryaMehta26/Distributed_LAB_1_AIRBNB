@@ -146,7 +146,6 @@ async def search_tavily(query: str, max_results: int = 5) -> List[Dict[str, Any]
     """Search using Tavily API for real-time information with fallback to mock data"""
     try:
         print(f"🔍 Tavily search query: {query}")
-        print(f"🔑 API Key: {TAVILY_API_KEY[:20]}...")
         
         # Skip Tavily if using demo key
         if TAVILY_API_KEY == "tvly-demo-key":
